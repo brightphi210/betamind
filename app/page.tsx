@@ -2,23 +2,26 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
-import { useRef, useState } from 'react';
+import type { CSSProperties, PointerEvent, ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   RiArrowLeftLine,
   RiArrowRightLine,
   RiArrowRightUpLine,
+  RiAwardLine,
   RiBookOpenLine,
-  RiCalendarLine,
+  RiBriefcase4Fill,
+  RiCalendarEventLine,
   RiCheckLine,
   RiMapPinLine,
   RiNotification3Line,
   RiTeamLine,
   RiTicketLine,
   RiUserStarLine,
+  RiVerifiedBadgeFill,
   RiVideoChatLine,
 } from 'react-icons/ri';
-import { Glow, LIME, Modal, Reveal, Section } from './components/UI';
+import { Glow, LIME, Reveal, Section } from './components/UI';
 import { WAITLIST_HREF } from './components/Waitlist';
 // ORIGINAL LINK (uncomment after the waitlist):
 // import { GET_STARTED_URL } from './lib/links';
@@ -30,104 +33,151 @@ const B = ({ children }: { children: ReactNode }) => <span className="text-white
 const COMMUNITY_BG = 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=1800&q=80';
 
 /* ----------------------------------------------------------------
+   Surfaces & texture
+---------------------------------------------------------------- */
+
+/** Page surfaces: warm near-blacks, a touch lighter than the pure-black hero */
+const SURFACE = '#0d0f0b';
+const SURFACE_RAISED = '#121510';
+
+/** One grain strength for the whole page, so every section matches the hero */
+const GRAIN = 0.1;
+
+/** Fine "black sand" grain: an SVG noise tile, so there is no image file to download */
+const SAND = `url("data:image/svg+xml,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.86 0 0 0 0 0.87 0 0 0 0 0.8 4.2 0 0 0 -1.9'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>",
+)}")`;
+
+/** Sand overlay, identical to the hero's */
+const Grain = ({ opacity = GRAIN }: { opacity?: number }) => (
+  <div aria-hidden className="pointer-events-none absolute inset-0 z-20" style={{ backgroundImage: SAND, opacity }} />
+);
+
+/** Hairline that fades out at both ends */
+const Hairline = ({ className = '' }: { className?: string }) => (
+  <div aria-hidden className={`pointer-events-none absolute inset-x-0 h-px bg-gradient-to-r from-transparent via-white/[0.09] to-transparent ${className}`} />
+);
+
+/**
+ * A full-width band. `raised` lifts it one step for rhythm between sections,
+ * `grain` adds the hero's sand texture (used on every other section)
+ */
+const Band = ({ children, raised, grain, glow }: { children: ReactNode; raised?: boolean; grain?: boolean; glow?: 'left' | 'right' | 'center' }) => (
+  <div className="relative" style={{ background: raised ? SURFACE_RAISED : SURFACE }}>
+    {grain && <Grain />}
+    {raised && <Hairline className="top-0" />}
+    {glow && (
+      <div
+        aria-hidden
+        className={`pointer-events-none absolute top-1/3 h-[420px] w-[520px] rounded-full bg-[#C8F34D]/[0.045] blur-[140px] ${glow === 'left' ? '-left-40' : glow === 'right' ? '-right-40' : 'left-1/2 -translate-x-1/2'
+          }`}
+      />
+    )}
+    <div className="relative">{children}</div>
+    {raised && <Hairline className="bottom-0" />}
+  </div>
+);
+
+/* ----------------------------------------------------------------
    Data (dummy where marked)
 ---------------------------------------------------------------- */
 
 const opportunityCards = [
-  { tag: 'Experiences', title: 'Discover events worth attending.', href: '#events', img: '/assets/sec2a.png', big: true },
-  { tag: 'People', title: "Learn from those who've been there.", href: '#mentors', img: '/assets/sec2b.png', big: false },
-  { tag: 'Knowledge', title: 'Find resources worth keeping.', href: '#digital-products', img: '/assets/sec2c.png', big: false },
+  { tag: 'Experiences', title: 'Discover events worth attending.', href: '#events', img: '/assets/hero3.webp', big: true },
+  { tag: 'People', title: "Learn from those who've been there.", href: '#mentors', img: '/assets/hero2.webp', big: false },
+  { tag: 'Knowledge', title: 'Find resources worth keeping.', href: '#digital-products', img: '/assets/hero6.webp', big: false },
 ];
 
+type EventArtKind = 'summit' | 'brand' | 'network' | 'design' | 'momentum' | 'growth' | 'product' | 'film';
+
+type EventItem = {
+  cat: string; title: string; host: string; day: string; month: string; when: string; place: string;
+  online?: boolean; price: string; about: string; art: EventArtKind;
+};
+
 // DUMMY events
-const eventList = [
+const eventList: EventItem[] = [
   {
-    cat: 'Creative', title: 'The Creative Economy Summit', date: 'Nov 21, 2026 · 10:00 AM', loc: 'Lagos, Nigeria', by: 'Future Africa Collective', price: '₦12,000',
-    img: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=900&q=80',
-    desc: 'A day of talks and conversations with people building culture, products and possibilities across the creative economy.',
-    expect: ['Keynotes and panel conversations', 'Networking with creators and founders', 'Time for questions and follow-up conversations'],
+    cat: 'Creative', title: 'The Creative Economy Summit', host: 'Amara Nwosu', day: '05', month: 'Dec', when: 'Sat, 5 Dec · 10:00 AM', place: 'Lagos', price: '₦15,000', art: 'summit',
+    about: 'A day of talks and conversations on building a living from creative work.',
   },
   {
-    cat: 'Career', title: 'Building Your Personal Brand', date: 'Nov 28, 2026 · 6:00 PM', loc: 'Online', by: 'The Growth Studio', price: 'Free',
-    img: 'https://images.unsplash.com/photo-1531058020387-3be344556be6?w=900&q=80',
-    desc: 'A practical session on how to show up with clarity, tell your story well and be remembered for the right reasons.',
-    expect: ['A step-by-step brand clarity framework', 'Live Q&A with the host', 'Take-home exercises'],
+    cat: 'Career', title: 'Building Your Personal Brand', host: 'Ngozi Eze', day: '10', month: 'Dec', when: 'Thu, 10 Dec · 6:00 PM', place: 'Online', online: true, price: 'Free', art: 'brand',
+    about: 'Learn how to describe your work clearly and get noticed for the right things.',
   },
   {
-    cat: 'Business', title: 'Founders & Innovators Meetup', date: 'Dec 5, 2026 · 4:00 PM', loc: 'Abuja, Nigeria', by: 'StartNorth', price: '₦8,500',
-    img: '/assets/sec2a.png',
-    desc: 'An evening for founders and early builders to share what is working, what is not, and who can help.',
-    expect: ['Lightning talks from founders', 'Structured networking', 'Open conversation with investors and mentors'],
+    cat: 'Business', title: 'Founders & Innovators Meetup', host: 'Kelechi Okafor', day: '12', month: 'Dec', when: 'Sat, 12 Dec · 2:00 PM', place: 'Abuja', price: '₦5,000', art: 'network',
+    about: 'Meet people who are building, swap lessons and find your next collaborator.',
   },
   {
-    cat: 'Technology', title: 'Design Systems Masterclass', date: 'Dec 12, 2026 · 2:00 PM', loc: 'Online', by: 'Pixel Lagos', price: '₦5,000',
-    img: 'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?w=900&q=80',
-    desc: 'Learn how to build and maintain a design system that keeps products consistent as teams grow.',
-    expect: ['Foundations: tokens, components, documentation', 'A live walkthrough of a real system', 'Q&A and resources to keep'],
+    cat: 'Technology', title: 'Design Systems Masterclass', host: 'Tobi Adebayo', day: '16', month: 'Dec', when: 'Wed, 16 Dec · 5:00 PM', place: 'Online', online: true, price: '₦10,000', art: 'design',
+    about: 'Build components, tokens and habits that keep a product consistent.',
   },
   {
-    cat: 'Personal Growth', title: 'Mindset & Momentum Workshop', date: 'Dec 19, 2026 · 11:00 AM', loc: 'Port Harcourt, Nigeria', by: 'Rise Collective', price: 'Free',
-    img: 'https://images.unsplash.com/photo-1515187029135-18ee286d815b?w=900&q=80',
-    desc: 'A hands-on workshop on building habits and focus, so good intentions turn into steady progress.',
-    expect: ['Guided reflection exercises', 'Habit-building tools you can start using today', 'A supportive group setting'],
+    cat: 'Personal Growth', title: 'Mindset & Momentum Workshop', host: 'Amara Nwosu', day: '19', month: 'Dec', when: 'Sat, 19 Dec · 11:00 AM', place: 'Lagos', price: '₦7,500', art: 'momentum',
+    about: 'Set clear goals and leave with a simple plan you can actually keep.',
   },
   {
-    cat: 'Business', title: 'Small Business Growth Clinic', date: 'Jan 9, 2027 · 10:00 AM', loc: 'Online', by: 'Venture Hub', price: '₦3,000',
-    img: 'https://images.unsplash.com/photo-1531058020387-3be344556be6?w=900&q=80',
-    desc: 'A working session for owners who want clearer pricing, steadier sales and a simple plan for the next quarter.',
-    expect: ['Pricing and offer review', 'Live case studies', 'A one-page growth plan to take away'],
+    cat: 'Business', title: 'Small Business Growth Clinic', host: 'Ngozi Eze', day: '14', month: 'Jan', when: 'Thu, 14 Jan · 4:00 PM', place: 'Port Harcourt', price: '₦8,000', art: 'growth',
+    about: 'Bring your numbers and questions, and work on what will move your business.',
   },
   {
-    cat: 'Technology', title: 'Intro to Product Management', date: 'Jan 16, 2027 · 3:00 PM', loc: 'Lagos, Nigeria', by: 'ProductCamp NG', price: 'Free',
-    img: 'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?w=900&q=80',
-    desc: 'A beginner-friendly session on what product managers do and how to start moving into the role.',
-    expect: ['The product lifecycle explained', 'Real examples from local teams', 'Q&A with working PMs'],
+    cat: 'Technology', title: 'Intro to Product Management', host: 'Tobi Adebayo', day: '23', month: 'Jan', when: 'Sat, 23 Jan · 12:00 PM', place: 'Online', online: true, price: 'Free', art: 'product',
+    about: 'See how product teams decide what to build, from first idea to release.',
   },
   {
-    cat: 'Creative', title: 'Storytelling for Filmmakers', date: 'Jan 23, 2027 · 1:00 PM', loc: 'Port Harcourt, Nigeria', by: 'Frame Collective', price: '₦6,000',
-    img: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=900&q=80',
-    desc: 'Learn how to shape an idea into a short film people remember, from first draft to final cut.',
-    expect: ['Story structure basics', 'Scene-building exercises', 'Feedback from working producers'],
+    cat: 'Creative', title: 'Storytelling for Filmmakers', host: 'Kelechi Okafor', day: '06', month: 'Feb', when: 'Sat, 6 Feb · 1:00 PM', place: 'Enugu', price: '₦12,000', art: 'film',
+    about: 'Shape characters, scenes and structure into a story people stay with.',
   },
 ];
-type EventItem = (typeof eventList)[number];
 
 const eventCategories = ['All Events', 'Business', 'Technology', 'Creative', 'Career', 'Personal Growth'];
 
+type AvatarLook = {
+  bg: string; orb: string; skin: string; hair: string; shirt: string;
+  style: 'bun' | 'fade' | 'flat' | 'puffs';
+  glasses?: boolean; beard?: boolean; earrings?: boolean;
+};
+
+type Mentor = { name: string; role: string; years: string; bio: string; tags: string[]; look: AvatarLook };
+
 // DUMMY mentors
-const mentors = [
+const mentors: Mentor[] = [
   {
-    n: '01', field: 'Creative Direction', name: 'Amara Nwosu', role: 'Brand Strategist',
-    img: 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=800&q=80',
+    name: 'Amara Nwosu', role: 'Brand Strategist', years: '6+ yrs',
     bio: 'Helps founders and creatives build brands with substance, from positioning and voice to the visual systems that carry them.',
-    tags: ['Brand strategy', 'Positioning', 'Creative direction'],
+    tags: ['Branding', 'Business'],
+    look: { bg: '#C8F34D', orb: '#eaffb0', skin: '#8d5534', hair: '#17110e', shirt: '#1d2b22', style: 'bun', earrings: true },
   },
   {
-    n: '02', field: 'Design & Technology', name: 'Tobi Adebayo', role: 'Product Designer',
-    img: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=800&q=80',
+    name: 'Tobi Adebayo', role: 'Product Designer', years: '5+ yrs',
     bio: 'Designs digital products people actually enjoy using, and coaches newer designers on craft, process and career growth.',
-    tags: ['Product design', 'UX research', 'Portfolio reviews'],
+    tags: ['Design', 'Tech'],
+    look: { bg: '#8fb8ff', orb: '#cfe0ff', skin: '#6f4028', hair: '#120d0b', shirt: '#f4f1e8', style: 'fade', glasses: true },
   },
   {
-    n: '03', field: 'Film & Storytelling', name: 'Kelechi Okafor', role: 'Creative Producer',
-    img: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&q=80',
+    name: 'Kelechi Okafor', role: 'Creative Producer', years: '8+ yrs',
     bio: 'Produces film and branded stories, and mentors people who want to turn ideas into finished work.',
-    tags: ['Production', 'Storytelling', 'Project planning'],
+    tags: ['Film', 'Creative'],
+    look: { bg: '#ffb08a', orb: '#ffd9c6', skin: '#7a482d', hair: '#15100d', shirt: '#27304a', style: 'flat', beard: true },
   },
   {
-    n: '04', field: 'Marketing', name: 'Ngozi Eze', role: 'Growth Marketer',
-    img: 'https://images.unsplash.com/photo-1589156280159-27698a70f29e?w=800&q=80',
+    name: 'Ngozi Eze', role: 'Growth Marketer', years: '4+ yrs',
     bio: 'Builds marketing that grows steadily, and helps small teams choose the channels and habits worth their time.',
-    tags: ['Growth', 'Content', 'Audience building'],
+    tags: ['Marketing', 'Growth'],
+    look: { bg: '#c9b5ff', orb: '#e7ddff', skin: '#9a603d', hair: '#1a120f', shirt: '#4a2340', style: 'puffs', earrings: true },
   },
 ];
-type Mentor = (typeof mentors)[number];
 
 const books = [
-  { type: 'E-BOOK', title: 'The Quiet Advantage', sub: 'A field guide to building a brand with substance.', bg: '#132019', fg: '#EDEBDD', offset: false },
-  { type: 'WORKBOOK', title: 'Make the Move', sub: 'A practical career clarity workbook.', bg: '#26130D', fg: '#F2A489', offset: true },
-  { type: 'PLAYBOOK', title: 'Ideas Into Action', sub: "A product builder's practical manual.", bg: '#12142A', fg: '#C9CEFF', offset: false },
-  { type: 'GUIDE', title: 'Creative Practice', sub: 'Make better work, more consistently.', bg: '#1B200C', fg: '#DAE3A5', offset: true },
+  { type: 'E-BOOK', title: 'The Quiet Advantage', sub: 'A field guide to building a brand with substance.', bg: '#132019', fg: '#EDEBDD' },
+  { type: 'WORKBOOK', title: 'Make the Move', sub: 'A practical career clarity workbook.', bg: '#26130D', fg: '#F2A489' },
+  { type: 'PLAYBOOK', title: 'Ideas Into Action', sub: "A product builder's practical manual.", bg: '#12142A', fg: '#C9CEFF' },
+  { type: 'GUIDE', title: 'Creative Practice', sub: 'Make better work, more consistently.', bg: '#1B200C', fg: '#DAE3A5' },
+  { type: 'E-BOOK', title: 'Price It Right', sub: 'A simple guide to charging for your work.', bg: '#2A1030', fg: '#F0C2FF' },
+  { type: 'TEMPLATE', title: 'Launch Plan', sub: 'Plan a release from first draft to launch day.', bg: '#0B252B', fg: '#A9E8F0' },
+  { type: 'WORKBOOK', title: 'Speak With Ease', sub: 'Exercises for clearer, calmer presentations.', bg: '#2E230A', fg: '#FFE3A1' },
+  { type: 'GUIDE', title: 'The First Client', sub: 'Find, pitch and keep your earliest customers.', bg: '#2A1111', fg: '#FFB9AE' },
 ];
 
 const testimonials: { q: ReactNode; name: string; role: string }[] = [
@@ -189,337 +239,539 @@ const organizerFeatures = [
    Shared pieces
 ---------------------------------------------------------------- */
 
-const panel = 'relative overflow-hidden rounded-[28px] border border-white/[0.08] bg-gradient-to-b from-white/[0.05] to-white/[0.01] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]';
+const panel =
+  'relative overflow-hidden rounded-3xl border border-white/[0.07] bg-gradient-to-b from-white/[0.035] to-white/[0.008] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]';
+
+const focusRing = 'outline-none focus-visible:ring-2 focus-visible:ring-[#C8F34D]/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0d0f0b]';
 
 /** Soft lime gradient for headline accents */
 const Lime = ({ children }: { children: ReactNode }) => (
   <span className="bg-gradient-to-r from-[#C8F34D] via-[#e4ffa0] to-[#8fd6a3] bg-clip-text text-transparent">{children}</span>
 );
 
-/** Fine "black sand" grain: an SVG noise tile, so there is no image file to download */
-const SAND = `url("data:image/svg+xml,${encodeURIComponent(
-  "<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.86 0 0 0 0 0.87 0 0 0 0 0.8 4.2 0 0 0 -1.9'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>",
-)}")`;
-
-/** Reusable sand overlay. Keep opacity low (0.05 to 0.10) for sections */
-const Sand = ({ opacity = 0.08 }: { opacity?: number }) => (
-  <div
-    aria-hidden
-    className="pointer-events-none absolute inset-0 z-20"
-    style={{
-      backgroundImage: SAND,
-      opacity,
-      maskImage: 'linear-gradient(to bottom, transparent, black 25%, black 75%, transparent)',
-      WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 25%, black 75%, transparent)',
-    }}
-  />
-);
-
 const Tag = ({ children }: { children: ReactNode }) => (
-  <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-[11px] font-normal uppercase tracking-[0.15em] text-white/70">
-    <span className="h-1.5 w-1.5 rounded-full" style={{ background: LIME }} />
+  <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.02] px-3 py-1.5 text-[11px] font-normal uppercase tracking-[0.18em] text-white/55">
+    <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: LIME }} />
     {children}
   </p>
 );
 
 const Title = ({ children }: { children: ReactNode }) => (
-  <h2 className="text-4xl font-light leading-[1.04] tracking-tight text-white sm:text-5xl">{children}</h2>
+  <h2 className="text-balance text-4xl font-light leading-[1.06] tracking-[-0.03em] text-white sm:text-5xl">{children}</h2>
 );
 
+/** Section heading. Only the title animates in on scroll */
 const Head = ({ tag, title, children }: { tag: string; title: ReactNode; children?: ReactNode }) => (
-  <Reveal className="mx-auto max-w-2xl text-center">
+  <div className="mx-auto max-w-2xl text-center">
     <Tag>{tag}</Tag>
-    <Title>{title}</Title>
-    {children && <div className="mt-5 space-y-3 text-[16px] leading-relaxed text-white/65">{children}</div>}
-  </Reveal>
+    <Reveal><Title>{title}</Title></Reveal>
+    {children && <div className="mt-5 space-y-3 text-pretty text-[15px] leading-relaxed text-white/55 sm:text-base">{children}</div>}
+  </div>
 );
 
 /** Button-styled link. Any link to "#waitlist" opens the waitlist */
 const Btn = ({ href, children, outline }: { href: string; children: ReactNode; outline?: boolean }) => (
   <a
     href={href}
-    className={`group inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-normal transition-all active:scale-[0.98] ${outline
-      ? 'border border-white/15 bg-white/[0.03] text-white backdrop-blur hover:border-white/40 hover:bg-white/[0.07]'
-      : 'bg-gradient-to-b from-[#dcff7a] to-[#C8F34D] text-black shadow-[0_0_30px_-12px_#C8F34D] hover:shadow-[0_0_40px_-8px_#C8F34D]'
+    className={`group inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-normal transition-all duration-300 active:scale-[0.98] ${focusRing} ${outline
+      ? 'border border-white/15 bg-white/[0.03] text-white backdrop-blur hover:border-white/35 hover:bg-white/[0.07]'
+      : 'bg-[#C8F34D] text-black hover:bg-[#d8ff6b] hover:shadow-[0_0_32px_-10px_#C8F34D]'
       }`}
   >
     {children}
-    <RiArrowRightUpLine className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+    <RiArrowRightUpLine className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
   </a>
 );
 
 const IconBox = ({ icon: Icon }: { icon: typeof RiTicketLine }) => (
-  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#C8F34D]/25 bg-[#C8F34D]/10 text-xl text-[#C8F34D]">
+  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#C8F34D]/15 bg-[#C8F34D]/[0.07] text-lg text-[#C8F34D]">
     <Icon />
   </span>
 );
 
+const ArrowBtn = ({ dir, label, onClick }: { dir: 1 | -1; label: string; onClick: () => void }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    aria-label={label}
+    className={`flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-white/80 transition-all hover:border-white/30 hover:bg-white/[0.08] hover:text-white active:scale-95 ${focusRing}`}
+  >
+    {dir === -1 ? <RiArrowLeftLine className="text-lg" /> : <RiArrowRightLine className="text-lg" />}
+  </button>
+);
+
+/** Carousel behaviour shared by events and digital products. `resetKey` restarts the timer */
+const useCarousel = (resetKey = '') => {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [paused, setPaused] = useState(false);
+
+  /** Move by one card, or by a full page. Loops at both ends */
+  const scrollCards = (dir: 1 | -1, by: 'card' | 'page' = 'page') => {
+    const el = scroller.current;
+    if (!el) return;
+    const end = el.scrollWidth - el.clientWidth;
+    if (dir === 1 && el.scrollLeft >= end - 8) return el.scrollTo({ left: 0, behavior: 'smooth' });
+    if (dir === -1 && el.scrollLeft <= 8) return el.scrollTo({ left: end, behavior: 'smooth' });
+    const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
+    const card = (el.firstElementChild as HTMLElement | null)?.offsetWidth ?? el.clientWidth;
+    el.scrollBy({ left: dir * ((by === 'card' ? card : el.clientWidth) + gap), behavior: 'smooth' });
+  };
+
+  // Auto-play. Pauses on hover, touch and keyboard focus, and is off for reduced motion
+  useEffect(() => {
+    if (paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const id = window.setInterval(() => scrollCards(1, 'card'), 3200);
+    return () => window.clearInterval(id);
+    // scrollCards only reads the ref, so it is safe to leave out
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paused, resetKey]);
+
+  const pauseProps = {
+    onPointerEnter: (e: PointerEvent) => e.pointerType === 'mouse' && setPaused(true),
+    onPointerLeave: (e: PointerEvent) => e.pointerType === 'mouse' && setPaused(false),
+    onTouchStart: () => setPaused(true),
+    onTouchEnd: () => setPaused(false),
+    onTouchCancel: () => setPaused(false),
+    onFocus: () => setPaused(true),
+    onBlur: () => setPaused(false),
+  };
+
+  return { scroller, scrollCards, pauseProps };
+};
+
 /* ----------------------------------------------------------------
-   Events section + modal
+   Events section: event card carousel with animated covers
 ---------------------------------------------------------------- */
 
-const EventDetail = ({ e, onJoin }: { e: EventItem; onJoin: () => void }) => (
-  <div className="text-white">
-    <div className="relative h-56 sm:h-64">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={e.img} alt={e.title} className="h-full w-full object-cover" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
-      <span className="absolute bottom-4 left-6 rounded-full bg-[#C8F34D] px-4 py-2 text-sm font-normal text-black shadow-sm">{e.price}</span>
-    </div>
+/** Delay helper, so shapes inside one cover don't move in step */
+const wait = (seconds: number): CSSProperties => ({ animationDelay: `${seconds}s` });
 
-    <div className="p-6 sm:p-8">
-      <div className="flex items-center justify-between text-[11px]">
-        <span className="font-normal uppercase tracking-[0.15em] text-white/60">{e.cat}</span>
-        <span className="text-white/40">Illustrative event</span>
-      </div>
-      <h3 className="mt-3 text-3xl font-normal leading-tight tracking-tight">{e.title}</h3>
-      <p className="mt-4 text-[15px] leading-relaxed text-white/70">{e.desc}</p>
-
-      <div className="mt-6 grid gap-3 rounded-2xl bg-white/[0.05] p-4 text-sm text-white/70 sm:grid-cols-2">
-        <p className="flex items-center gap-3"><RiCalendarLine className="text-lg" /> {e.date}</p>
-        <p className="flex items-center gap-3"><RiMapPinLine className="text-lg" /> {e.loc}</p>
-        <p className="sm:col-span-2">Hosted by <strong className="font-normal text-white">{e.by}</strong></p>
-      </div>
-
-      <h4 className="mt-7 text-sm font-normal uppercase tracking-wide text-white/60">What to expect</h4>
-      <ul className="mt-3 space-y-2.5 text-[15px] text-white/75">
-        {e.expect.map((x) => (
-          <li key={x} className="flex items-start gap-3">
-            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#C8F34D] text-xs text-black"><RiCheckLine /></span>
-            {x}
-          </li>
+/** Animated cover illustrations (inline SVG, so there are no image files to download) */
+const eventArt: Record<EventArtKind, { bg: string; scene: ReactNode }> = {
+  // stage with sweeping spotlights
+  summit: {
+    bg: '#1a1233',
+    scene: (
+      <>
+        <path className="bm-ev-sweep" style={{ transformOrigin: '70px 0px' }} d="M70 0L20 170H140Z" fill="#c9b5ff" opacity="0.22" />
+        <path className="bm-ev-sweep" style={{ transformOrigin: '250px 0px', ...wait(-2.5) }} d="M250 0L180 170H300Z" fill="#C8F34D" opacity="0.18" />
+        <rect x="108" y="62" width="104" height="62" rx="8" fill="#2b1f52" stroke="#c9b5ff" strokeOpacity="0.5" />
+        {[0, 1, 2, 3, 4].map((i) => <rect key={i} className="bm-ev-bar" style={wait(i * -0.3)} x={128 + i * 14} y="76" width="7" height="34" rx="3.5" fill="#C8F34D" />)}
+        <rect y="150" width="320" height="50" fill="#0e0a1d" />
+        {[20, 62, 104, 146, 188, 230, 272, 308].map((x, i) => (
+          <g key={x} className="bm-ev-bob" style={wait(i * -0.4)}>
+            <circle cx={x} cy="160" r="11" fill="#43317a" />
+            <path d={`M${x - 20} 202q2-28 20-28t20 28z`} fill="#43317a" />
+          </g>
         ))}
-      </ul>
+      </>
+    ),
+  },
+  // profile at the centre of a signal
+  brand: {
+    bg: '#0f2a22',
+    scene: (
+      <>
+        {[0, 1, 2].map((i) => <circle key={i} className="bm-ev-pulse" style={wait(i * -1)} cx="160" cy="100" r="82" fill="none" stroke="#C8F34D" strokeWidth="2" />)}
+        <circle cx="160" cy="100" r="38" fill="#C8F34D" />
+        <circle cx="160" cy="89" r="12" fill="#0f2a22" />
+        <path d="M138 121q3-18 22-18t22 18q-22 17-44 0z" fill="#0f2a22" />
+        <g className="bm-ev-float"><rect x="36" y="48" width="62" height="26" rx="13" fill="#f4f1e8" /><circle cx="50" cy="61" r="6" fill="#ff8a5b" /><rect x="62" y="58" width="26" height="6" rx="3" fill="#0f2a22" opacity="0.5" /></g>
+        <g className="bm-ev-float" style={wait(-2)}><rect x="224" y="126" width="62" height="26" rx="13" fill="#f4f1e8" /><circle cx="238" cy="139" r="6" fill="#4a9fe8" /><rect x="250" y="136" width="26" height="6" rx="3" fill="#0f2a22" opacity="0.5" /></g>
+      </>
+    ),
+  },
+  // people connecting
+  network: {
+    bg: '#33170d',
+    scene: (
+      <>
+        {/* scaled down so the art stays clear of the date badge */}
+        <g transform="translate(24 28) scale(0.85)">
+          <g className="bm-ev-flow" fill="none" stroke="#ffb08a" strokeWidth="2" strokeDasharray="5 7">
+            <path d="M160 100L72 54M160 100L250 48M160 100L66 150M160 100L252 148M72 54L250 48M66 150L252 148" />
+          </g>
+          {([[72, 54, '#ffd35c'], [250, 48, '#C8F34D'], [66, 150, '#c9b5ff'], [252, 148, '#8fb8ff']] as const).map(([x, y, c], i) => (
+            <g key={c} className="bm-ev-float" style={wait(i * -1.1)}>
+              <circle cx={x} cy={y} r="20" fill={c} />
+              <circle cx={x} cy={y - 5} r="6" fill="#33170d" />
+              <path d={`M${x - 11} ${y + 12}q2-10 11-10t11 10q-11 8-22 0z`} fill="#33170d" />
+            </g>
+          ))}
+          <circle className="bm-ev-pulse" cx="160" cy="100" r="54" fill="none" stroke="#ffb08a" strokeWidth="2" />
+          <circle cx="160" cy="100" r="28" fill="#f4f1e8" />
+          <path d="M164 82l-16 22h11l-4 15 17-23h-11z" fill="#ff7a45" />
+        </g>
+      </>
+    ),
+  },
+  // design canvas with a moving cursor
+  design: {
+    bg: '#10183a',
+    scene: (
+      <>
+        {/* scaled down so the art stays clear of the date badge */}
+        <g transform="translate(24 28) scale(0.85)">
+          <rect x="52" y="34" width="216" height="134" rx="12" fill="#1b2657" />
+          {[0, 1, 2].map((i) => <circle key={i} cx={68 + i * 12} cy="48" r="3.5" fill={['#ff7a6b', '#ffd35c', '#C8F34D'][i]} />)}
+          <rect className="bm-ev-spin" x="76" y="74" width="44" height="44" rx="10" fill="#8fb8ff" />
+          <circle className="bm-ev-float" cx="161" cy="96" r="24" fill="#C8F34D" />
+          <path className="bm-ev-spin" style={wait(-3)} d="M222 70l26 46h-52z" fill="#ff9ec4" />
+          <rect x="76" y="136" width="94" height="8" rx="4" fill="#f4f1e8" opacity="0.7" />
+          <rect x="76" y="150" width="60" height="8" rx="4" fill="#f4f1e8" opacity="0.3" />
+          <g className="bm-ev-cursor"><path d="M190 118l30 12-13 4-5 13z" fill="#fff" stroke="#10183a" strokeWidth="2" /></g>
+        </g>
+      </>
+    ),
+  },
+  // rocket lifting off
+  momentum: {
+    bg: '#2b0f2e',
+    scene: (
+      <>
+        <circle className="bm-ev-pulse" cx="160" cy="200" r="130" fill="none" stroke="#ff9ec4" strokeWidth="3" />
+        <circle cx="160" cy="214" r="78" fill="#ff8a5b" />
+        {([[48, 50], [92, 108], [236, 42], [276, 112], [206, 88], [112, 36]] as const).map(([x, y], i) => <circle key={x} className="bm-ev-twinkle" style={wait(i * -0.5)} cx={x} cy={y} r="3" fill="#fff" />)}
+        <g className="bm-ev-rise">
+          <path className="bm-ev-flame" d="M150 122q10 38 20 0z" fill="#ffd35c" />
+          <path d="M143 104l-16 24 18-4zM177 104l16 24-18-4z" fill="#C8F34D" />
+          <path d="M160 40c24 22 24 56 15 84h-30c-9-28-9-62 15-84z" fill="#f4f1e8" />
+          <circle cx="160" cy="80" r="10" fill="#4a9fe8" stroke="#2b0f2e" strokeWidth="3" />
+        </g>
+      </>
+    ),
+  },
+  // growing chart
+  growth: {
+    bg: '#1c260b',
+    scene: (
+      <>
+        {/* scaled down so the art stays clear of the date badge */}
+        <g transform="translate(16 36) scale(0.84)">
+          {[60, 100, 140].map((y) => <path key={y} d={`M36 ${y}H284`} stroke="#fff" strokeOpacity="0.07" />)}
+          {[34, 52, 46, 78, 104].map((h, i) => <rect key={h} className="bm-ev-bar" style={wait(i * -0.45)} x={56 + i * 44} y={170 - h} width="28" height={h} rx="7" fill={i === 4 ? '#C8F34D' : '#5b7a22'} />)}
+          <path className="bm-ev-flow" d="M52 128L114 98L158 108L254 42" fill="none" stroke="#f4f1e8" strokeWidth="3" strokeDasharray="8 6" strokeLinecap="round" />
+          <g className="bm-ev-float"><circle cx="254" cy="42" r="14" fill="#ffd35c" /><path d="M248 46l12-9m-9-1h9v9" fill="none" stroke="#1c260b" strokeWidth="2.5" strokeLinecap="round" /></g>
+        </g>
+      </>
+    ),
+  },
+  // product board with moving cards
+  product: {
+    bg: '#0b252b',
+    scene: (
+      <>
+        {/* scaled down so the art stays clear of the date badge */}
+        <g transform="translate(24 28) scale(0.85)">
+          {[0, 1, 2].map((col) => (
+            <g key={col}>
+              <rect x={38 + col * 84} y="44" width="76" height="132" rx="10" fill="#123942" />
+              <rect x={48 + col * 84} y="54" width="34" height="6" rx="3" fill={['#ff8a5b', '#ffd35c', '#C8F34D'][col]} />
+              {[0, 1].map((row) => (
+                <g key={row} className="bm-ev-float" style={wait(col * -1.3 + row * -0.6)}>
+                  <rect x={46 + col * 84} y={72 + row * 48} width="60" height="38" rx="7" fill="#f4f1e8" />
+                  <rect x={53 + col * 84} y={81 + row * 48} width="40" height="5" rx="2.5" fill="#0b252b" opacity="0.65" />
+                  <rect x={53 + col * 84} y={92 + row * 48} width="26" height="5" rx="2.5" fill="#0b252b" opacity="0.3" />
+                </g>
+              ))}
+            </g>
+          ))}
+        </g>
+      </>
+    ),
+  },
+  // clapperboard and film strip
+  film: {
+    bg: '#2a1111',
+    scene: (
+      <>
+        <path className="bm-ev-sweep" style={{ transformOrigin: '320px 30px' }} d="M320 30L0 70V170Z" fill="#ffd35c" opacity="0.12" />
+        <rect x="102" y="92" width="116" height="74" rx="8" fill="#f4f1e8" />
+        <rect x="116" y="112" width="88" height="6" rx="3" fill="#2a1111" opacity="0.6" />
+        <rect x="116" y="128" width="58" height="6" rx="3" fill="#2a1111" opacity="0.3" />
+        <circle className="bm-ev-twinkle" cx="195" cy="148" r="6" fill="#ff5a4e" />
+        <g className="bm-ev-clap" style={{ transformOrigin: '104px 88px' }}>
+          <rect x="102" y="70" width="116" height="20" rx="5" fill="#111" />
+          {[0, 1, 2, 3].map((i) => <path key={i} d={`M${112 + i * 28} 70h13l-10 20h-13z`} fill="#f4f1e8" />)}
+        </g>
+        <rect y="180" width="320" height="20" fill="#120707" />
+        <path className="bm-ev-flow" d="M0 190H320" stroke="#f4f1e8" strokeOpacity="0.6" strokeWidth="9" strokeDasharray="12 9" />
+      </>
+    ),
+  },
+};
 
-      <div className="mt-8 flex flex-wrap gap-3">
-        <div className="contents" onClick={onJoin}>
-          <Btn href={WAITLIST_HREF} /* ORIGINAL: href={GET_STARTED_URL} */>Register for this event</Btn>
+const EventArt = ({ kind }: { kind: EventArtKind }) => (
+  <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden className="h-full w-full">
+    <rect width="320" height="200" fill={eventArt[kind].bg} />
+    {eventArt[kind].scene}
+  </svg>
+);
+
+/** Same design language as the mentor card: dark surface, white pill button, icon rows */
+const EventCard = ({ e }: { e: EventItem }) => {
+  const PlaceIcon = e.online ? RiVideoChatLine : RiMapPinLine;
+  return (
+    <article className="group flex w-[82%] max-w-[340px] shrink-0 snap-start flex-col rounded-3xl border border-white/[0.08] bg-[#111111] p-3 transition-colors duration-500 hover:border-[#C8F34D]/40 sm:w-[calc((100%-1.25rem)/2)] sm:max-w-none lg:w-[calc((100%-3.75rem)/4)]">
+      {/* animated cover */}
+      <div className="relative aspect-[8/5] overflow-hidden rounded-2xl border border-white/10">
+        <div className="h-full w-full transition-transform duration-700 group-hover:scale-105">
+          <EventArt kind={e.art} />
+        </div>
+        <span className="absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur">{e.cat}</span>
+        <span aria-hidden className="absolute right-2.5 top-2.5 flex w-11 flex-col items-center rounded-xl bg-white py-1.5 text-black shadow-lg">
+          <span className="text-base font-bold leading-none">{e.day}</span>
+          <span className="mt-0.5 text-[10px] font-semibold uppercase leading-none tracking-wider text-black/55">{e.month}</span>
+        </span>
+      </div>
+
+      <div className="flex flex-1 flex-col px-2 pb-1 pt-4">
+        <h3 className="line-clamp-2 min-h-[2.75em] text-lg font-semibold leading-snug tracking-tight">{e.title}</h3>
+        <p className="mt-2 flex items-center gap-1.5 text-sm text-white/50">
+          <span className="truncate">By {e.host}</span>
+          <RiVerifiedBadgeFill aria-label="Verified" className="shrink-0 text-[#4a9fe8]" />
+        </p>
+        <p className="mt-2 flex items-center gap-2 text-sm text-white/50"><RiCalendarEventLine aria-hidden className="shrink-0" />{e.when}</p>
+        <p className="mt-2 flex items-center gap-2 text-sm text-white/50"><PlaceIcon aria-hidden className="shrink-0" />{e.place}</p>
+        <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-white/55">{e.about}</p>
+
+        <div className="mt-auto pt-4">
+          <div className="flex items-center justify-between gap-2 border-t border-white/[0.07] pt-3">
+            <span className="rounded-full bg-white/[0.07] px-3.5 py-1.5 text-xs font-medium text-white/85">{e.price}</span>
+            <a
+              href={WAITLIST_HREF} /* ORIGINAL: href="/events" */
+              aria-label={`${e.price === 'Free' ? 'Register for' : 'Get a ticket for'} ${e.title}`}
+              className={`rounded-full bg-white px-5 py-2 text-[13px] font-semibold text-black transition-all hover:bg-[#C8F34D] active:scale-95 ${focusRing}`}
+            >
+              {e.price === 'Free' ? 'Register' : 'Get ticket'}
+            </a>
+          </div>
         </div>
       </div>
-    </div>
-  </div>
-);
+    </article>
+  );
+};
 
 const EventsSection = () => {
   const [active, setActive] = useState('All Events');
-  const [selected, setSelected] = useState<EventItem | null>(null);
-  const [open, setOpen] = useState(false);
-  const scroller = useRef<HTMLDivElement>(null);
-  const shown = active === 'All Events' ? eventList : eventList.filter((e) => e.cat === active);
+  const { scroller, scrollCards, pauseProps } = useCarousel(active);
 
-  // One full "page" per click (4 cards on desktop, 2 on tablet, 1 on mobile). 20px = gap-5
-  const scrollCards = (dir: 1 | -1) => {
-    const el = scroller.current;
-    if (el) el.scrollBy({ left: dir * (el.clientWidth + 20), behavior: 'smooth' });
-  };
+  const shown = active === 'All Events' ? eventList : eventList.filter((e) => e.cat === active);
 
   return (
     <Section id="events">
-      <Reveal className="grid items-end gap-8 lg:grid-cols-[1fr_auto]">
+      <div className="grid items-end gap-8 lg:grid-cols-[1fr_auto]">
         <div className="max-w-xl">
           <Tag>Events &amp; experiences</Tag>
-          <Title>Make your next <Lime>outing</Lime> count.</Title>
-          <div className="mt-5 space-y-3 text-[16px] leading-relaxed text-white/65">
+          <Reveal><Title>Make your next <Lime>outing</Lime> count.</Title></Reveal>
+          <div className="mt-5 space-y-3 text-[15px] leading-relaxed text-white/55 sm:text-base">
             <p>Not every event deserves a space on your calendar. <B>Find the ones that do.</B></p>
             <p>From <B>industry conferences</B> and <B>business workshops</B> to <B>webinars</B>, <B>masterclasses</B> and <B>networking experiences</B>, Betamind makes it easier to <B>find what&apos;s happening</B> and <B>get involved</B>.</p>
           </div>
         </div>
         <div><Btn href={WAITLIST_HREF} /* ORIGINAL: href="/events" */>Find Your Next Event</Btn></div>
-      </Reveal>
+      </div>
 
-      <Reveal delay={150} className="mt-10 flex items-center justify-between gap-4">
-        <div className="flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {eventCategories.map((c) => (
-            <button
-              key={c}
-              onClick={() => setActive(c)}
-              className={`shrink-0 rounded-full px-5 py-2.5 text-sm font-medium transition-colors ${active === c ? 'bg-white text-black' : 'bg-white/[0.07] text-white/70 hover:bg-white/15'
-                }`}
-            >
-              {c}
-            </button>
-          ))}
+      <div {...pauseProps}>
+        <div className="mt-10 flex items-center justify-between gap-4">
+          <div className="min-w-0 overflow-x-auto rounded-full border border-white/[0.07] bg-white/[0.02] p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex w-max gap-1">
+              {eventCategories.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setActive(c)}
+                  aria-pressed={active === c}
+                  className={`shrink-0 rounded-full px-4 py-1.5 text-[13px] transition-colors duration-300 ${focusRing} ${active === c
+                    ? 'bg-[#C8F34D] text-black'
+                    : 'text-white/55 hover:bg-white/[0.06] hover:text-white'
+                    }`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="hidden shrink-0 gap-2 sm:flex">
+            <ArrowBtn dir={-1} label="Previous events" onClick={() => scrollCards(-1)} />
+            <ArrowBtn dir={1} label="Next events" onClick={() => scrollCards(1)} />
+          </div>
         </div>
-        <div className="hidden shrink-0 gap-3 sm:flex">
-          <button onClick={() => scrollCards(-1)} aria-label="Previous events" className="flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.07] transition-colors hover:bg-white/15">
-            <RiArrowLeftLine className="text-lg" />
-          </button>
-          <button onClick={() => scrollCards(1)} aria-label="Next events" className="flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.07] transition-colors hover:bg-white/15">
-            <RiArrowRightLine className="text-lg" />
-          </button>
-        </div>
-      </Reveal>
 
-      <Reveal delay={200} className="mt-6">
         <div
           key={active}
           ref={scroller}
-          className="flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="mt-6 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          {shown.map((e) => (
-            <button
-              key={e.title}
-              type="button"
-              onClick={() => { setSelected(e); setOpen(true); }}
-              className="group relative h-[420px] w-[86%] shrink-0 snap-start overflow-hidden rounded-[28px] text-left text-white sm:w-[calc((100%-1.25rem)/2)] lg:w-[calc((100%-3.75rem)/4)]"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={e.img} alt={e.title} className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
-
-              <span className="absolute left-4 top-4 rounded-full bg-black/50 px-3 py-1.5 text-[11px] font-normal uppercase tracking-wider backdrop-blur">
-                {e.cat}
-              </span>
-              <span className="absolute right-4 top-4 rounded-full bg-white px-3 py-1.5 text-xs font-normal text-black">
-                {e.price}
-              </span>
-
-              <div className="absolute inset-x-0 bottom-0 p-5">
-                <h3 className="text-2xl font-medium leading-[1.1] tracking-tight">{e.title}</h3>
-                <p className="mt-3 flex items-center gap-2 text-[13px] text-white/75">
-                  <RiCalendarLine className="shrink-0" /> {e.date}
-                </p>
-                <p className="mt-1.5 flex items-center gap-2 text-[13px] text-white/75">
-                  <RiMapPinLine className="shrink-0" /> {e.loc}
-                </p>
-                <div className="mt-4 flex items-center justify-between">
-                  <span className="truncate text-xs text-white/55">By {e.by}</span>
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-black transition-transform group-hover:scale-110">
-                    <RiArrowRightUpLine />
-                  </span>
-                </div>
-              </div>
-            </button>
-          ))}
+          {shown.map((e) => <EventCard key={e.title} e={e} />)}
         </div>
-      </Reveal>
-
-      <Modal open={open} onClose={() => setOpen(false)} label="Event details">
-        {selected && <EventDetail e={selected} onJoin={() => setOpen(false)} />}
-      </Modal>
+        <p className="mt-3 text-center text-[11px] text-white/30">Sample events</p>
+      </div>
     </Section>
   );
 };
 
 /* ----------------------------------------------------------------
-   Mentors section (4 per row) + modal
+   Digital products carousel
 ---------------------------------------------------------------- */
 
-const MentorDetail = ({ m, onJoin }: { m: Mentor; onJoin: () => void }) => (
-  <div className="grid text-white md:grid-cols-[0.85fr_1.15fr]">
-    <div className="relative h-72 md:h-auto md:min-h-[460px]">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={m.img} alt={m.name} className="absolute inset-0 h-full w-full object-cover" />
-      <div className="absolute inset-0 bg-gradient-to-t from-[#0f100e] via-transparent to-transparent md:bg-gradient-to-r md:from-transparent md:to-[#0f100e]/60" />
-    </div>
-
-    <div className="p-6 sm:p-8">
-      <p className="text-[11px] font-normal uppercase tracking-wide" style={{ color: LIME }}>{m.n} · {m.field}</p>
-      <h3 className="mt-2 text-3xl font-normal tracking-tight">{m.name}</h3>
-      <p className="text-white/60">{m.role}</p>
-      <p className="mt-5 text-[15px] leading-relaxed text-white/75">{m.bio}</p>
-
-      <div className="mt-5 flex flex-wrap gap-2">
-        {m.tags.map((t) => (
-          <span key={t} className="rounded-full border border-white/20 px-3 py-1.5 text-xs text-white/80">{t}</span>
-        ))}
-      </div>
-
-      <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl bg-white/5 p-4">
-          <p className="text-sm font-normal">One-on-one</p>
-          <p className="mt-1 text-xs text-white/60">A conversation focused on your growth.</p>
-        </div>
-        <div className="rounded-2xl bg-white/5 p-4">
-          <p className="text-sm font-normal">Group mentorship</p>
-          <p className="mt-1 text-xs text-white/60">Learn alongside others with an expert guiding the session.</p>
-        </div>
-      </div>
-
-      <div className="mt-7 flex flex-wrap items-center gap-3">
-        <div className="contents" onClick={onJoin}>
-          <Btn href={WAITLIST_HREF} /* ORIGINAL: href={GET_STARTED_URL} */>Book a session</Btn>
-          <Link
-            href={WAITLIST_HREF} /* ORIGINAL: href="/become-a-mentor" */
-            className="inline-flex items-center rounded-full border border-white/20 px-5 py-2.5 text-sm font-normal text-white transition-colors hover:bg-white/10"
-          >
-            Become a mentor
-          </Link>
-        </div>
-      </div>
-      <p className="mt-5 text-[11px] text-white/30">Sample profile</p>
-    </div>
-  </div>
-);
-
-const MentorsSection = () => {
-  const [selected, setSelected] = useState<Mentor | null>(null);
-  const [open, setOpen] = useState(false);
-  const scroller = useRef<HTMLDivElement>(null);
-
-  const scrollCards = (dir: 1 | -1) => {
-    const el = scroller.current;
-    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: 'smooth' });
-  };
+const ProductsCarousel = () => {
+  const { scroller, scrollCards, pauseProps } = useCarousel();
 
   return (
-    <Section id="mentors">
-      <Head tag="Featured mentors" title={<>People worth <Lime>learning</Lime> from.</>}>
-        <p>You don&apos;t have to figure everything out on your own.</p>
-        <p>Get access to <B>experienced professionals</B> who can share <B>practical knowledge</B>, offer guidance and help you approach your next challenge with greater clarity.</p>
-      </Head>
+    <div className="mt-10" {...pauseProps}>
+      <div className="flex justify-end gap-2">
+        <ArrowBtn dir={-1} label="Previous products" onClick={() => scrollCards(-1)} />
+        <ArrowBtn dir={1} label="Next products" onClick={() => scrollCards(1)} />
+      </div>
 
-      <Reveal className="mt-10">
-        <div
-          ref={scroller}
-          className="flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          {mentors.map((m) => (
-            <button
-              key={m.n}
-              type="button"
-              onClick={() => { setSelected(m); setOpen(true); }}
-              className="group relative h-[380px] w-[78%] shrink-0 snap-start overflow-hidden rounded-3xl text-left text-white sm:w-[46%] lg:w-[calc((100%-3.75rem)/4)]"
+      {/* py-2 leaves room for the hover lift */}
+      <div
+        ref={scroller}
+        className="mt-3 flex snap-x snap-mandatory gap-4 overflow-x-auto py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {books.map((b) => (
+          <div key={b.title} className="w-[68%] shrink-0 snap-start sm:w-[calc((100%-2rem)/3)] lg:w-[calc((100%-3rem)/4)]">
+            <Link
+              href={WAITLIST_HREF} /* ORIGINAL: href="/digital-products" */
+              className={`group block h-full p-3 transition-all duration-500 hover:-translate-y-1 hover:border-[#C8F34D]/50 ${panel} ${focusRing}`}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={m.img} alt={m.name} className="absolute inset-0 h-full w-full object-cover grayscale transition-all duration-700 group-hover:scale-105 group-hover:grayscale-0" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
-              <div className="absolute inset-x-0 bottom-0 p-5">
-                <p className="text-[10px] font-normal" style={{ color: LIME }}>{m.n} · {m.field}</p>
-                <h3 className="mt-1 text-xl font-normal tracking-tight">{m.name}</h3>
-                <p className="text-sm text-white/60">{m.role}</p>
-                <div className="mt-3 flex items-center justify-between border-t border-white/20 pt-3 text-xs font-normal" style={{ color: LIME }}>
-                  View Profile <RiArrowRightUpLine className="text-base text-white" />
+              <div
+                className="relative flex aspect-[4/5] flex-col justify-between overflow-hidden rounded-2xl border border-white/10 p-4 shadow-[0_20px_40px_-20px_rgba(0,0,0,0.9)] sm:p-5"
+                style={{ background: b.bg, color: b.fg }}
+              >
+                {/* spine + sheen for a printed-cover feel */}
+                <span aria-hidden className="absolute inset-y-0 left-0 w-2 bg-gradient-to-r from-black/40 to-transparent" />
+                <span aria-hidden className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/10 to-transparent transition-transform duration-1000 group-hover:translate-x-full" />
+                <div className="relative">
+                  <p className="text-[10px] font-normal tracking-widest opacity-70">{b.type}</p>
+                  <h3 className="mt-3 font-serif text-2xl font-normal leading-none sm:text-3xl">{b.title}</h3>
+                </div>
+                <div className="relative">
+                  <p className="text-[11px] opacity-80">{b.sub}</p>
+                  <p className="mt-3 text-[9px] tracking-widest opacity-50">BETAMIND EDITIONS · 2026</p>
                 </div>
               </div>
-            </button>
-          ))}
-        </div>
-        <div className="mt-4 flex justify-end gap-3 lg:hidden">
-          <button onClick={() => scrollCards(-1)} aria-label="Previous mentors" className="flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.07] text-white"><RiArrowLeftLine /></button>
-          <button onClick={() => scrollCards(1)} aria-label="Next mentors" className="flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.07] text-white"><RiArrowRightLine /></button>
-        </div>
-      </Reveal>
-
-      <Modal open={open} onClose={() => setOpen(false)} label="Mentor profile">
-        {selected && <MentorDetail m={selected} onJoin={() => setOpen(false)} />}
-      </Modal>
-    </Section>
+              <div className="px-1 pb-1">
+                <h4 className="mt-4 truncate text-base font-normal">{b.title}</h4>
+                <p className="text-sm text-white/50">By Amara Okafor</p>
+                <div className="mt-3 flex items-center justify-between border-t border-white/[0.08] pt-3">
+                  <p className="text-xl font-normal">₦6,500</p>
+                  <RiArrowRightUpLine className="text-white/40 transition-all duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#C8F34D]" />
+                </div>
+              </div>
+            </Link>
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-center text-[11px] text-white/30">Sample products</p>
+    </div>
   );
 };
 
 /* ----------------------------------------------------------------
-   Page (all dark)
+   Mentors section: highlight cards with animated avatars
+---------------------------------------------------------------- */
+
+/** Animated illustrated profile picture (inline SVG: it floats, blinks and has a drifting backdrop) */
+const Avatar = ({ look, label }: { look: AvatarLook; label: string }) => (
+  <svg viewBox="0 0 64 64" role="img" aria-label={label} className="h-full w-full">
+    <rect width="64" height="64" fill={look.bg} />
+    <circle className="bm-av-orb" cx="16" cy="18" r="18" fill={look.orb} />
+    <g className="bm-av-body">
+      <path d="M8 66c1-14 11-20 24-20s23 6 24 20z" fill={look.shirt} />
+      <path d="M27 37h10v11c-2.5 3-7.5 3-10 0z" fill={look.skin} />
+      <g className="bm-av-head">
+        {look.style === 'bun' && <><circle cx="32" cy="9" r="7" fill={look.hair} /><circle cx="32" cy="27" r="17" fill={look.hair} /></>}
+        {look.style === 'puffs' && <><circle cx="17" cy="17" r="9" fill={look.hair} /><circle cx="47" cy="17" r="9" fill={look.hair} /></>}
+        <circle cx="19" cy="30" r="3" fill={look.skin} />
+        <circle cx="45" cy="30" r="3" fill={look.skin} />
+        <rect x="19.5" y="15" width="25" height="28" rx="12.5" fill={look.skin} />
+        {look.beard && <path d="M20 30c1 10 6 14 12 14s11-4 12-14c-3 5-6 4-12 4s-9 1-12-4z" fill={look.hair} />}
+        {look.style === 'flat' && <path d="M19.5 26V13q0-4 4-4h17q4 0 4 4v13q-2-6-4-6H23.5q-2 0-4 6z" fill={look.hair} />}
+        {look.style === 'fade' && <path d="M19.5 27c-1-10 5-14 12.5-14s13.5 4 12.5 14c-2-5-4-7-6-7H25.5c-2 0-4 2-6 7z" fill={look.hair} />}
+        {(look.style === 'bun' || look.style === 'puffs') && <path d="M19.5 27c-.5-9 5-13 12.5-13s13 4 12.5 13c-4-1-8-4-10-8-3 5-9 8-15 8z" fill={look.hair} />}
+        <g className="bm-av-eyes" fill="#140d0a">
+          <circle cx="26.5" cy="28.5" r="1.7" />
+          <circle cx="37.5" cy="28.5" r="1.7" />
+        </g>
+        <path d="M27.5 36q4.5 4 9 0" fill="none" stroke={look.beard ? '#fff' : '#2a140d'} strokeWidth="1.6" strokeLinecap="round" />
+        {look.glasses && (
+          <g fill="none" stroke="#0d0d0d" strokeWidth="1.2">
+            <circle cx="26.5" cy="28.5" r="4.5" />
+            <circle cx="37.5" cy="28.5" r="4.5" />
+            <path d="M31 28.5h2" />
+          </g>
+        )}
+        {look.earrings && <g fill="#ffd35c"><circle cx="18.5" cy="34.5" r="1.6" /><circle cx="45.5" cy="34.5" r="1.6" /></g>}
+      </g>
+    </g>
+  </svg>
+);
+
+const MentorCard = ({ m, index }: { m: Mentor; index: number }) => (
+  <article className="group flex w-[82%] max-w-[300px] shrink-0 snap-start flex-col rounded-3xl border border-white/[0.08] bg-[#111111] p-5 transition-all duration-500 hover:-translate-y-1 hover:border-[#C8F34D]/40 hover:shadow-[0_24px_50px_-28px_rgba(200,243,77,0.45)] sm:w-auto sm:max-w-none">
+    <div className="flex items-start justify-between gap-3">
+      {/* negative delay so the avatars don't move in step */}
+      <div className="h-16 w-16 overflow-hidden rounded-2xl border border-white/10" style={{ '--bm-delay': `${index * -1.3}s` } as CSSProperties}>
+        <Avatar look={m.look} label={`${m.name}'s profile picture`} />
+      </div>
+      <a
+        href={WAITLIST_HREF} /* ORIGINAL: href={GET_STARTED_URL} */
+        aria-label={`Follow ${m.name}`}
+        className={`rounded-full bg-white px-5 py-2 text-[13px] font-semibold text-black transition-all hover:bg-[#C8F34D] active:scale-95 ${focusRing}`}
+      >
+        Follow
+      </a>
+    </div>
+
+    <h3 className="mt-5 flex items-center gap-1.5 text-lg font-semibold tracking-tight">
+      <span className="truncate">{m.name}</span>
+      <RiVerifiedBadgeFill aria-label="Verified" className="shrink-0 text-[#4a9fe8]" />
+    </h3>
+    <p className="mt-2 flex items-center gap-2 text-sm text-white/50"><RiBriefcase4Fill aria-hidden className="shrink-0" />{m.role}</p>
+    <p className="mt-2 flex items-center gap-2 text-sm text-white/50"><RiAwardLine aria-hidden className="shrink-0" />{m.years}</p>
+    <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-white/55">{m.bio}</p>
+
+    <ul className="mt-auto flex flex-wrap gap-2 pt-4">
+      {m.tags.map((t) => (
+        <li key={t} className="rounded-full bg-white/[0.07] px-3.5 py-1.5 text-xs font-medium text-white/80">{t}</li>
+      ))}
+    </ul>
+  </article>
+);
+
+const MentorsSection = () => (
+  <Section id="mentors">
+    <Head tag="Featured mentors" title={<>People worth <Lime>learning</Lime> from.</>}>
+      <p>You don&apos;t have to figure everything out on your own.</p>
+      <p>Get access to <B>experienced professionals</B> who can share <B>practical knowledge</B>, offer guidance and help you approach your next challenge with greater clarity.</p>
+    </Head>
+
+    {/* Swipeable on phones, grid from tablet up */}
+    <div className="mt-12 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 pt-1 [scrollbar-width:none] sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-4 [&::-webkit-scrollbar]:hidden">
+      {mentors.map((m, i) => <MentorCard key={m.name} m={m} index={i} />)}
+    </div>
+    <p className="mt-3 text-center text-[11px] text-white/30">Sample profiles</p>
+
+    <div className="mt-8 flex justify-center">
+      <Btn outline href={WAITLIST_HREF} /* ORIGINAL: href="/become-a-mentor" */>Become a mentor</Btn>
+    </div>
+  </Section>
+);
+
+/* ----------------------------------------------------------------
+   Page
 ---------------------------------------------------------------- */
 
 const Page = () => {
   return (
-    <main className="overflow-x-clip bg-black text-white">
+    <main className="overflow-x-clip text-white" style={{ background: SURFACE }}>
       {/* ============ 1. HERO ============ */}
       {/* Exactly one screen tall. The image takes the space left over and is cut off at the bottom */}
       <section className="relative flex h-screen min-h-[600px] flex-col overflow-hidden bg-black pt-[88px] supports-[height:100svh]:h-[100svh] md:pt-24">
-        {/* Black sand texture, hero only (toned down from 0.32) */}
-        <div aria-hidden className="pointer-events-none absolute inset-0 z-20 opacity-[0.14]" style={{ backgroundImage: SAND }} />
+        {/* Black sand texture */}
+        <Grain />
 
         {/* faint grid behind the headline */}
         <div
@@ -548,11 +800,13 @@ const Page = () => {
             ))}
           </div>
 
-          <Reveal>
+          <div>
             <div className="-mb-2"><Tag>Discover · Connect · Grow</Tag></div>
-            <h1 className="mx-auto max-w-3xl text-[clamp(2.5rem,min(11vw,9vh),5.25rem)] font-light leading-[1.02] tracking-tight">
-              The right room <Lime>changes</Lime> things.
-            </h1>
+            <Reveal>
+              <h1 className="mx-auto max-w-3xl text-[clamp(2.5rem,min(11vw,9vh),5.25rem)] font-light leading-[1.02] tracking-tight">
+                The right room <Lime>changes</Lime> things.
+              </h1>
+            </Reveal>
             <p className="mx-auto mt-[2vh] max-w-xl text-[15px] leading-relaxed text-white/70 sm:text-[17px]">
               Where <B>users</B> access <B>quality, affordable knowledge</B> and mentorship, <B>mentors monetize</B> what they know, and <B>creators host events</B> and <B>sell digital products</B>, all in <B>one platform</B>.
             </p>
@@ -560,39 +814,40 @@ const Page = () => {
               {/* ORIGINAL BUTTON: label "Get started", href={GET_STARTED_URL} */}
               <Btn href={WAITLIST_HREF}>Join Waitlist</Btn>
             </div>
-          </Reveal>
+          </div>
 
           {/* Image: fills the rest of the screen */}
           <div className="relative mt-[2vh] min-h-[180px] flex-1">
             <div className="absolute inset-0 overflow-hidden">
-              <div aria-hidden className="absolute inset-x-[14%] bottom-0 top-[8%] rounded-t-full border border-b-0 border-white/10 lg:bg-gradient-to-b from-[#C8F34D]/15 to-transparent" />
-              <Reveal delay={150}>
-                {/* HERO_IMAGE_POSITION: if hero.png has empty space at the top, make -mt-[4%] bigger, e.g. -mt-[10%] */}
-                <div className="relative mx-auto lg:-mt-[30%] -mt-[30%] w-full max-w-[760px] -translate-x-[6.5%] sm:w-full sm:translate-x-0">
-                  <Image
-                    src="/assets/hero1.png"
-                    width={1200}
-                    height={1000}
-                    priority
-                    sizes="(min-width: 768px) 760px, 115vw"
-                    alt="People connecting at a Betamind event"
-                    className="h-auto w-full"
-                  />
-                </div>
-              </Reveal>
+              <div aria-hidden className="absolute inset-x-[14%] bottom-0 top-[8%] rounded-t-full border border-b-0 border-white/10 from-[#C8F34D]/15 to-transparent lg:bg-gradient-to-b" />
+              {/* HERO_IMAGE_POSITION: if hero.png has empty space at the top, make -mt-[4%] bigger, e.g. -mt-[10%] */}
+              <div className="relative mx-auto -mt-[30%] w-full max-w-[760px] -translate-x-[6.5%] sm:w-full sm:translate-x-0 lg:-mt-[30%]">
+                <Image
+                  src="/assets/hero1.png"
+                  width={1200}
+                  height={1000}
+                  priority
+                  sizes="(min-width: 768px) 760px, 115vw"
+                  alt="People connecting at a Betamind event"
+                  className="h-auto w-full"
+                />
+              </div>
               <div aria-hidden className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black to-transparent" />
             </div>
           </div>
         </div>
 
         {/* Moving strip of what Betamind offers */}
-        <div className="relative z-10 shrink-0 overflow-hidden border-y border-white/10 bg-[#0a0b08] py-4">
+        <div className="relative z-10 shrink-0 overflow-hidden border-y border-white/[0.08] py-4" style={{ background: SURFACE }}>
+          <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 z-10 w-24 bg-gradient-to-r from-[#0d0f0b] to-transparent" />
+          <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 z-10 w-24 bg-gradient-to-l from-[#0d0f0b] to-transparent" />
           <div className="bm-marquee flex w-max">
             {[0, 1].map((copy) => (
               <ul key={copy} aria-hidden={copy === 1} className="flex shrink-0">
                 {[...offerings, ...offerings].map(({ icon: Icon, label }, i) => (
-                  <li key={`${label}-${i}`} className="flex items-center gap-3 whitespace-nowrap px-7 text-sm font-medium text-white/75">
+                  <li key={`${label}-${i}`} className="flex items-center gap-3 whitespace-nowrap px-7 text-[13px] font-normal text-white/60">
                     <Icon className="text-lg" style={{ color: LIME }} /> {label}
+                    <span aria-hidden className="ml-7 h-1 w-1 rounded-full bg-white/20" />
                   </li>
                 ))}
               </ul>
@@ -601,254 +856,298 @@ const Page = () => {
         </div>
       </section>
 
-      {/* ============ 2. A WORLD OF OPPORTUNITIES ============ */}
+      {/* Sand texture alternates: hero, 3rd, 5th, 7th and 9th sections */}
       <div className="relative">
-        <Sand opacity={0.07} />
-        <Section id="explore">
-          <Head tag="A world of opportunities" title={<>Knowledge, made easier to <Lime>access</Lime>.</>}>
-            <p>Sometimes, progress begins with <B>attending the right event</B>. Sometimes, it&apos;s a <B>conversation with someone who&apos;s been there before</B>. And sometimes, it&apos;s finding <B>the resource that gives you a fresh perspective</B>.</p>
-            <p>Betamind brings <B>mentorship</B>, <B>digital products</B>, <B>events</B> and <B>live experiences</B> together <B>in one platform</B>.</p>
-          </Head>
+        {/* ============ 2. A WORLD OF OPPORTUNITIES ============ */}
+        <Band glow="right">
+          <Section id="explore">
+            <Head tag="A world of opportunities" title={<>Knowledge, made easier to <Lime>access</Lime>.</>}>
+              <p>Sometimes, progress begins with <B>attending the right event</B>. Sometimes, it&apos;s a <B>conversation with someone who&apos;s been there before</B>. And sometimes, it&apos;s finding <B>the resource that gives you a fresh perspective</B>.</p>
+              <p>Betamind brings <B>mentorship</B>, <B>digital products</B>, <B>events</B> and <B>live experiences</B> together <B>in one platform</B>.</p>
+            </Head>
 
-          <div className="mt-12 grid gap-4 lg:grid-cols-[1.5fr_1fr] lg:grid-rows-2">
-            {opportunityCards.map((c, i) => (
-              <Reveal key={c.tag} delay={i * 100} className={c.big ? 'lg:row-span-2' : ''}>
-                <Link
-                  href={c.href}
-                  className={`group block h-full ${panel} transition-colors hover:border-[#C8F34D]/60 ${c.big ? 'min-h-[380px] sm:min-h-[460px] lg:min-h-[560px]' : 'min-h-[260px]'}`}
-                >
-                  <Image
-                    src={c.img}
-                    alt={c.tag}
-                    fill
-                    sizes={c.big ? '(min-width: 1024px) 620px, 100vw' : '(min-width: 1024px) 420px, 100vw'}
-                    className="object-cover transition-transform duration-700 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
-                  <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-6 md:p-8">
-                    <div>
-                      <p className="mb-2 text-xs font-normal uppercase" style={{ color: LIME }}>{c.tag}</p>
-                      <h3 className="max-w-xs text-2xl font-normal leading-[1.05] tracking-tight md:text-3xl">{c.title}</h3>
+            <div className="mt-12 grid gap-4 lg:grid-cols-[1.5fr_1fr] lg:grid-rows-2">
+              {opportunityCards.map((c) => (
+                <div key={c.tag} className={c.big ? 'lg:row-span-2' : ''}>
+                  <Link
+                    href={c.href}
+                    className={`group block h-full ${panel} transition-all duration-500 hover:border-[#C8F34D]/50 ${focusRing} ${c.big ? 'min-h-[380px] sm:min-h-[460px] lg:min-h-[560px]' : 'min-h-[260px]'}`}
+                  >
+                    <Image
+                      src={c.img}
+                      alt={c.tag}
+                      fill
+                      sizes={c.big ? '(min-width: 1024px) 620px, 100vw' : '(min-width: 1024px) 420px, 100vw'}
+                      className="object-cover transition-transform duration-700 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
+                    <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-6 md:p-8">
+                      <div>
+                        <p className="mb-2 text-[11px] font-normal uppercase tracking-[0.15em]" style={{ color: LIME }}>{c.tag}</p>
+                        <h3 className="max-w-xs text-2xl font-normal leading-[1.05] tracking-tight md:text-3xl">{c.title}</h3>
+                      </div>
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#C8F34D] text-black shadow-[0_0_24px_-8px_#C8F34D] transition-transform duration-300 group-hover:rotate-45">
+                        <RiArrowRightUpLine />
+                      </span>
                     </div>
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#C8F34D] text-black transition-transform group-hover:rotate-45">
-                      <RiArrowRightUpLine />
-                    </span>
-                  </div>
-                </Link>
-              </Reveal>
-            ))}
-          </div>
-        </Section>
-      </div>
-
-      {/* ============ 3. EVENTS ============ */}
-      <EventsSection />
-
-      {/* ============ 4. FOR EVENT ORGANIZERS ============ */}
-      <Section id="organizers">
-        <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-12">
-          <Reveal>
-            <Tag>For event organizers</Tag>
-            <Title>Don&apos;t just fill seats. Get <Lime>people</Lime> through the door</Title>
-            <ul className="mt-8 divide-y divide-white/10">
-              {organizerFeatures.map((f) => (
-                <li key={f.title} className="flex gap-4 py-5">
-                  <IconBox icon={f.icon} />
-                  <div>
-                    <h3 className="text-lg font-normal">{f.title}</h3>
-                    <p className="mt-1 text-[15px] leading-relaxed text-white/65">{f.text}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-6"><Btn href={WAITLIST_HREF} /* ORIGINAL: href="/events" */>Host Your Event</Btn></div>
-          </Reveal>
-
-          <Reveal delay={150}>
-            <div className={`${panel} p-6 sm:p-10`}>
-              <div aria-hidden className="absolute -bottom-24 left-1/2 h-64 w-80 -translate-x-1/2 rounded-full bg-[#C8F34D]/20 blur-3xl" />
-              <Image
-                src="/assets/phone.png"
-                alt="Betamind event reminders on a phone"
-                width={1000}
-                height={900}
-                sizes="(min-width: 1024px) 480px, 100vw"
-                className="relative h-auto w-full object-contain"
-              />
-            </div>
-          </Reveal>
-        </div>
-      </Section>
-
-      {/* ============ 5. MENTORSHIP ============ */}
-      <div className="relative">
-        <Sand opacity={0.07} />
-        <Section id="mentorship">
-          <Head tag="Mentorship" title={<>Experience is better when it&apos;s <Lime>shared</Lime>.</>}>
-            <p>You don&apos;t have to figure everything out on your own.</p>
-            <p>Connect with <B>quality mentors</B> and <B>experienced professionals</B> at <B>accessible rates</B>.</p>
-            <p>Whether you prefer <B>personal guidance</B> or <B>learning alongside others</B>, there&apos;s a mentorship experience for you.</p>
-          </Head>
-
-          <div className="mt-12 grid gap-4 md:grid-cols-2">
-            {mentorshipCards.map((c, i) => (
-              <Reveal key={c.n} delay={i * 120}>
-                <div className={`${panel} h-full p-7 md:p-9`}>
-                  <span aria-hidden className="absolute -right-2 -top-8 text-[150px] font-normal leading-none tracking-tight text-white/[0.04]">0{i + 1}</span>
-                  <IconBox icon={i === 0 ? RiUserStarLine : RiTeamLine} />
-                  <p className="mb-3 mt-8 text-xs font-normal uppercase tracking-wider" style={{ color: LIME }}>{c.n}</p>
-                  <h3 className="text-3xl font-normal leading-[1.05] tracking-tight md:text-4xl">{c.t}</h3>
-                  <p className="mt-4 max-w-md text-white/70">{c.d}</p>
-                  <ul className="mt-8 grid gap-3 border-t border-white/10 pt-6 sm:grid-cols-2">
-                    {c.tags.map((t) => (
-                      <li key={t} className="flex items-center gap-2 text-sm text-white/80">
-                        <RiCheckLine className="shrink-0" style={{ color: LIME }} /> {t}
-                      </li>
-                    ))}
-                  </ul>
+                  </Link>
                 </div>
-              </Reveal>
-            ))}
-          </div>
-        </Section>
-      </div>
+              ))}
+            </div>
+          </Section>
+        </Band>
 
-      {/* ============ 6. FEATURED MENTORS ============ */}
-      <MentorsSection />
+        {/* ============ 3. EVENTS ============ */}
+        <Band raised grain glow="left">
+          <EventsSection />
+        </Band>
 
-      {/* ============ 7. KNOWLEDGE MARKETPLACE ============ */}
-      <div className="relative">
-        <Sand opacity={0.07} />
-        <Section id="digital-products">
-          <Head tag="The knowledge marketplace" title={<>Good <Lime>knowledge</Lime> deserves to be within reach.</>}>
-            <p>Some lessons come through experience. Others come in <B>a book, a guide or a resource</B> that helps you <B>see things differently</B>.</p>
-            <p>Explore <B>digital products</B> from mentors and creators. Find materials you can <B>learn from, return to and put into practice</B>.</p>
-          </Head>
+        {/* ============ 4. FOR EVENT ORGANIZERS ============ */}
+        <Band>
+          <Section id="organizers">
+            <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+              <div>
+                <Tag>For event organizers</Tag>
+                <Reveal><Title>Don&apos;t just fill seats. Get <Lime>people</Lime> through the door.</Title></Reveal>
+                <ul className="mt-8 space-y-2">
+                  {organizerFeatures.map((f) => (
+                    <li key={f.title} className="flex gap-4 rounded-2xl border border-transparent p-4 transition-colors duration-300 hover:border-white/[0.07] hover:bg-white/[0.025]">
+                      <IconBox icon={f.icon} />
+                      <div>
+                        <h3 className="text-lg font-normal">{f.title}</h3>
+                        <p className="mt-1 text-[15px] leading-relaxed text-white/60">{f.text}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-6"><Btn href={WAITLIST_HREF} /* ORIGINAL: href="/events" */>Host Your Event</Btn></div>
+              </div>
 
-          <div className="mt-12 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            {books.map((b, i) => (
-              <Reveal key={i} delay={i * 100}>
-                <Link href={WAITLIST_HREF} /* ORIGINAL: href="/digital-products" */ className={`group block h-full p-3 transition-all hover:-translate-y-1 hover:border-[#C8F34D]/60 ${panel}`}>
-                  <div className="flex aspect-[4/5] flex-col justify-between rounded-2xl border border-white/10 p-4 sm:p-5" style={{ background: b.bg, color: b.fg }}>
-                    <div>
-                      <p className="text-[10px] font-normal tracking-widest opacity-70">{b.type}</p>
-                      <h3 className="mt-3 font-serif text-2xl font-normal leading-none sm:text-3xl">{b.title}</h3>
-                    </div>
-                    <div>
-                      <p className="text-[11px] opacity-80">{b.sub}</p>
-                      <p className="mt-3 text-[9px] tracking-widest opacity-50">BETAMIND EDITIONS · 2026</p>
-                    </div>
+              <div>
+                <div className={`${panel} p-6 sm:p-10`}>
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 opacity-[0.06] [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]"
+                    style={{ backgroundImage: 'linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)', backgroundSize: '40px 40px' }}
+                  />
+                  <div aria-hidden className="absolute -bottom-24 left-1/2 h-64 w-80 -translate-x-1/2 rounded-full bg-[#C8F34D]/20 blur-3xl" />
+                  <Image
+                    src="/assets/phone.png"
+                    alt="Betamind event reminders on a phone"
+                    width={1000}
+                    height={900}
+                    sizes="(min-width: 1024px) 480px, 100vw"
+                    className="relative h-auto w-full object-contain"
+                  />
+                </div>
+              </div>
+            </div>
+          </Section>
+        </Band>
+
+        {/* ============ 5. MENTORSHIP ============ */}
+        <Band raised grain glow="center">
+          <Section id="mentorship">
+            <Head tag="Mentorship" title={<>Experience is better when it&apos;s <Lime>shared</Lime>.</>}>
+              <p>You don&apos;t have to figure everything out on your own.</p>
+              <p>Connect with <B>quality mentors</B> and <B>experienced professionals</B> at <B>accessible rates</B>.</p>
+              <p>Whether you prefer <B>personal guidance</B> or <B>learning alongside others</B>, there&apos;s a mentorship experience for you.</p>
+            </Head>
+
+            <div className="mt-12 grid gap-4 md:grid-cols-2">
+              {mentorshipCards.map((c, i) => (
+                <div key={c.n}>
+                  <div className={`${panel} group h-full p-7 transition-colors duration-500 hover:border-white/[0.14] md:p-9`}>
+                    <span aria-hidden className="absolute -right-2 -top-8 text-[130px] font-light leading-none tracking-tight text-white/[0.035] transition-colors duration-500 group-hover:text-[#C8F34D]/[0.07]">0{i + 1}</span>
+                    <IconBox icon={i === 0 ? RiUserStarLine : RiTeamLine} />
+                    <p className="mb-3 mt-8 text-[11px] font-normal uppercase tracking-[0.15em]" style={{ color: LIME }}>{c.n}</p>
+                    <h3 className="text-3xl font-normal leading-[1.05] tracking-tight md:text-4xl">{c.t}</h3>
+                    <p className="mt-4 max-w-md text-white/65">{c.d}</p>
+                    <ul className="mt-8 grid gap-3 border-t border-white/[0.08] pt-6 sm:grid-cols-2">
+                      {c.tags.map((t) => (
+                        <li key={t} className="flex items-center gap-2.5 text-sm text-white/75">
+                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#C8F34D]/12 text-xs" style={{ color: LIME }}>
+                            <RiCheckLine />
+                          </span>
+                          {t}
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                  <div className="px-1 pb-1">
-                    <p className="mt-4 text-[11px] font-normal uppercase" style={{ color: LIME }}>E-Book</p>
-                    <h4 className="mt-1 text-base font-normal">{b.title}</h4>
-                    <p className="text-sm text-white/55">By Amara Okafor</p>
-                    <p className="mt-3 border-t border-white/10 pt-3 text-xl font-normal">₦6,500</p>
+                </div>
+              ))}
+            </div>
+          </Section>
+        </Band>
+
+        {/* ============ 6. FEATURED MENTORS ============ */}
+        <Band>
+          <MentorsSection />
+        </Band>
+
+        {/* ============ 7. KNOWLEDGE MARKETPLACE ============ */}
+        <Band raised grain glow="left">
+          <Section id="digital-products">
+            <Head tag="The knowledge marketplace" title={<>Good <Lime>knowledge</Lime> deserves to be within reach.</>}>
+              <p>Some lessons come through experience. Others come in <B>a book, a guide or a resource</B> that helps you <B>see things differently</B>.</p>
+              <p>Explore <B>digital products</B> from mentors and creators. Find materials you can <B>learn from, return to and put into practice</B>.</p>
+            </Head>
+
+            <ProductsCarousel />
+            <div className="mt-8 flex justify-center"><Btn href={WAITLIST_HREF} /* ORIGINAL: href="/digital-products" */>Explore Digital Products</Btn></div>
+          </Section>
+        </Band>
+
+        {/* ============ 8. CREATE WITH BETAMIND ============ */}
+        <Band glow="right">
+          <Section id="creators">
+            <Head tag="Create with Betamind" title={<>What you know can take <Lime>someone</Lime> further.</>}>
+              <p>Your <B>experience, expertise and ideas</B> have value. Betamind gives you a place to put them to work.</p>
+              <p>Whether you want to <B>bring people together</B>, <B>guide someone through their journey</B> or <B>package your knowledge into valuable resources</B>, there&apos;s room to create.</p>
+            </Head>
+
+            <div className="mt-12 grid gap-4 md:grid-cols-2">
+              <div>
+                <div className={`${panel} flex h-full flex-col p-7 transition-colors duration-500 hover:border-white/[0.14] md:p-9`}>
+                  <div className="mb-8 flex items-center gap-3">
+                    <IconBox icon={RiTicketLine} />
+                    <p className="text-[11px] font-normal uppercase tracking-[0.15em] text-white/55">For creators &amp; event hosts</p>
                   </div>
-                </Link>
-              </Reveal>
-            ))}
+                  <h3 className="text-3xl font-light leading-[1.08] tracking-tight md:text-4xl">Bring people together.</h3>
+                  <p className="mb-8 mt-5 max-w-md text-white/65">Have something worth bringing people together for? <B>Create an event</B>, <B>sell tickets</B>, <B>manage attendees</B>, communicate with participants and <B>host live experiences</B>.</p>
+                  <div className="mt-auto"><Btn outline href={WAITLIST_HREF} /* ORIGINAL: href="/events" */>Start Hosting</Btn></div>
+                </div>
+              </div>
+
+              <div>
+                <div className={`${panel} flex h-full flex-col !border-[#C8F34D]/35 p-7 md:p-9`}>
+                  <div aria-hidden className="absolute -right-20 -top-20 h-56 w-56 rounded-full bg-[#C8F34D]/20 blur-3xl" />
+                  <div className="relative mb-8 flex items-center gap-3">
+                    <IconBox icon={RiUserStarLine} />
+                    <p className="text-[11px] font-normal uppercase tracking-[0.15em]" style={{ color: LIME }}>For mentors</p>
+                  </div>
+                  <h3 className="relative text-3xl font-light leading-[1.08] tracking-tight md:text-4xl">Turn your expertise into income.</h3>
+                  <p className="relative mt-5 max-w-md text-white/65">Share what you&apos;ve learned. Offer <B>one-on-one or group mentorship</B>, sell <B>digital products</B>, host <B>events</B> and <B>earn from your expertise</B>.</p>
+                  <p className="relative mb-8 mt-4 max-w-md text-white/65"><B>Share what you know.</B> Reach people who need it.</p>
+                  <div className="relative mt-auto"><Btn href={WAITLIST_HREF} /* ORIGINAL: href="/become-a-mentor" */>Become a Mentor</Btn></div>
+                </div>
+              </div>
+            </div>
+          </Section>
+        </Band>
+
+        {/* ============ 9. TESTIMONIALS ============ */}
+        <section className="relative overflow-hidden px-5 py-16 sm:px-8 md:py-24 lg:px-10">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={COMMUNITY_BG} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover grayscale" />
+          <div className="absolute inset-0" style={{ background: 'rgba(13,15,11,0.84)' }} />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#0d0f0b] via-transparent to-[#0d0f0b]" />
+          <Grain />
+
+          <div className="relative z-10 mx-auto max-w-[1080px]">
+            <Head tag="Resources for your next step" title={<>Growth feels different when you&apos;re <Lime>not doing it alone.</Lime></>}>
+              <p>Find the people who understand what you&apos;re building, <B>share what they&apos;ve learned</B>, and make the journey feel possible.</p>
+            </Head>
+
+            <div className="mt-12 grid gap-4 md:grid-cols-3">
+              {testimonials.map((t) => (
+                <div key={t.name}>
+                  <figure className="flex h-full flex-col rounded-3xl border border-white/[0.08] bg-white/[0.03] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl transition-colors duration-500 hover:border-white/[0.16] md:p-7">
+                    <span className="font-serif text-5xl leading-none" style={{ color: LIME }}>&ldquo;</span>
+                    <blockquote className="mb-6 mt-2 leading-relaxed text-white/80">{t.q}</blockquote>
+                    <figcaption className="mt-auto flex items-center gap-3 border-t border-white/[0.08] pt-4">
+                      <span aria-hidden className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-b from-[#dcff7a] to-[#C8F34D] font-normal text-black">{t.name[0]}</span>
+                      <span>
+                        <span className="block font-normal">{t.name}</span>
+                        <span className="block text-sm text-white/50">{t.role}</span>
+                      </span>
+                    </figcaption>
+                  </figure>
+                </div>
+              ))}
+            </div>
+
+            <p className="mt-3 text-center text-[11px] text-white/30">Sample testimonials</p>
+
+            <div className="mt-8 flex justify-center"><Btn href={WAITLIST_HREF} /* ORIGINAL: href={GET_STARTED_URL} */>Join the community</Btn></div>
           </div>
-          <div className="mt-10 flex justify-center"><Btn href={WAITLIST_HREF} /* ORIGINAL: href="/digital-products" */>Explore Digital Products</Btn></div>
-        </Section>
+        </section>
+
+        {/* ============ 10. FINAL CTA ============ */}
+        <Band>
+          <Section>
+            <div className={`${panel} px-6 py-16 md:py-24`}>
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 opacity-[0.06] [mask-image:radial-gradient(ellipse_at_bottom,black,transparent_70%)]"
+                style={{ backgroundImage: 'linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)', backgroundSize: '48px 48px' }}
+              />
+              <div aria-hidden className="absolute -bottom-40 left-1/2 h-80 w-[640px] -translate-x-1/2 rounded-full bg-[#C8F34D]/25 blur-3xl" />
+              {/* floating event cover */}
+              <div aria-hidden className="bm-float absolute left-8 top-10 hidden h-24 w-36 -rotate-6 overflow-hidden rounded-2xl border border-white/10 shadow-2xl lg:block">
+                <EventArt kind="brand" />
+              </div>
+              {/* floating mentor avatar */}
+              <div aria-hidden className="bm-float absolute bottom-10 right-8 hidden h-28 w-28 rotate-6 overflow-hidden rounded-2xl border border-white/10 shadow-2xl lg:block" style={{ animationDelay: '1.5s' }}>
+                <Avatar look={mentors[0].look} label="" />
+              </div>
+
+              <div className="relative mx-auto max-w-xl text-center">
+                <Tag>Your next step is here</Tag>
+                <Reveal><Title>Something worth <Lime>discovering</Lime> is waiting.</Title></Reveal>
+                <p className="mx-auto mt-5 max-w-sm text-white/65">
+                  <B>Learn. Connect. Create. Monetize.</B> Knowledge made affordable and accessible.
+                </p>
+                <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                  <Btn href={WAITLIST_HREF} /* ORIGINAL: href={GET_STARTED_URL} */>Get started</Btn>
+                  <Btn outline href={WAITLIST_HREF} /* ORIGINAL: href="/events" */>Host an Event</Btn>
+                </div>
+              </div>
+            </div>
+          </Section>
+        </Band>
       </div>
-
-      {/* ============ 8. CREATE WITH BETAMIND ============ */}
-      <Section id="creators">
-        <Head tag="Create with Betamind" title={<>What you know can take <Lime>someone</Lime> further.</>}>
-          <p>Your <B>experience, expertise and ideas</B> have value. Betamind gives you a place to put them to work.</p>
-          <p>Whether you want to <B>bring people together</B>, <B>guide someone through their journey</B> or <B>package your knowledge into valuable resources</B>, there&apos;s room to create.</p>
-        </Head>
-
-        <div className="mt-12 grid gap-4 md:grid-cols-2">
-          <Reveal>
-            <div className={`${panel} flex h-full flex-col p-7 md:p-9`}>
-              <p className="mb-8 text-sm font-normal uppercase text-white/55">For creators &amp; event hosts</p>
-              <h3 className="text-4xl font-normal leading-[1.05] tracking-tight md:text-5xl">Bring people together.</h3>
-              <p className="mb-8 mt-5 max-w-md text-white/70">Have something worth bringing people together for? <B>Create an event</B>, <B>sell tickets</B>, <B>manage attendees</B>, communicate with participants and <B>host live experiences</B>.</p>
-              <div className="mt-auto"><Btn outline href={WAITLIST_HREF} /* ORIGINAL: href="/events" */>Start Hosting</Btn></div>
-            </div>
-          </Reveal>
-
-          <Reveal delay={120}>
-            <div className={`${panel} flex h-full flex-col !border-[#C8F34D]/40 p-7 md:p-9`}>
-              <div aria-hidden className="absolute -right-20 -top-20 h-56 w-56 rounded-full bg-[#C8F34D]/20 blur-3xl" />
-              <p className="mb-8 text-sm font-normal uppercase" style={{ color: LIME }}>For mentors</p>
-              <h3 className="text-4xl font-normal leading-[1.05] tracking-tight md:text-5xl">Turn your expertise into income.</h3>
-              <p className="mt-5 max-w-md text-white/70">Share what you&apos;ve learned. Offer <B>one-on-one or group mentorship</B>, sell <B>digital products</B>, host <B>events</B> and <B>earn from your expertise</B>.</p>
-              <p className="mb-8 mt-4 max-w-md text-white/70"><B>Share what you know.</B> Reach people who need it.</p>
-              <div className="relative mt-auto"><Btn href={WAITLIST_HREF} /* ORIGINAL: href="/become-a-mentor" */>Become a Mentor</Btn></div>
-            </div>
-          </Reveal>
-        </div>
-      </Section>
-
-      {/* ============ 9. TESTIMONIALS ============ */}
-      <section className="relative overflow-hidden px-5 py-16 sm:px-8 md:py-20 lg:px-10">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={COMMUNITY_BG} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover grayscale" />
-        <div className="absolute inset-0 bg-black/80" />
-        <div className="absolute inset-0 bg-gradient-to-b from-black via-transparent to-black" />
-
-        <div className="relative z-10 mx-auto max-w-[1080px]">
-          <Head tag="Resources for your next step" title={<>Growth feels different when you&apos;re <Lime>not doing it alone.</Lime></>}>
-            <p>Find the people who understand what you&apos;re building, <B>share what they&apos;ve learned</B>, and make the journey feel possible.</p>
-          </Head>
-
-          <div className="mt-12 grid gap-4 md:grid-cols-3">
-            {testimonials.map((t, i) => (
-              <Reveal key={t.name} delay={i * 120}>
-                <figure className="flex h-full flex-col rounded-[28px] border border-white/10 bg-black/60 p-6 backdrop-blur-md">
-                  <span className="text-4xl font-normal leading-none" style={{ color: LIME }}>&ldquo;</span>
-                  <blockquote className="mb-6 mt-3 text-white/90">{t.q}</blockquote>
-                  <figcaption className="mt-auto flex items-center gap-3 border-t border-white/10 pt-4">
-                    <span aria-hidden className="flex h-10 w-10 items-center justify-center rounded-full bg-[#C8F34D] font-normal text-black">{t.name[0]}</span>
-                    <span>
-                      <span className="block font-normal">{t.name}</span>
-                      <span className="block text-sm text-white/55">{t.role}</span>
-                    </span>
-                  </figcaption>
-                </figure>
-              </Reveal>
-            ))}
-          </div>
-
-          <div className="mt-10 flex justify-center"><Btn href={WAITLIST_HREF} /* ORIGINAL: href={GET_STARTED_URL} */>Join the community</Btn></div>
-        </div>
-      </section>
-
-      {/* ============ 10. FINAL CTA ============ */}
-      <Section>
-        <div className={`${panel} px-6 py-16 md:py-24`}>
-          <div aria-hidden className="absolute -bottom-40 left-1/2 h-80 w-[640px] -translate-x-1/2 rounded-full bg-[#C8F34D]/25 blur-3xl" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={eventList[1].img} alt="" aria-hidden className="absolute left-8 top-10 hidden h-32 w-28 -rotate-6 rounded-2xl border border-white/10 object-cover lg:block" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={mentors[0].img} alt="" aria-hidden className="absolute bottom-10 right-8 hidden h-36 w-28 rotate-6 rounded-2xl border border-white/10 object-cover lg:block" />
-
-          <Reveal className="relative mx-auto max-w-xl text-center">
-            <Tag>Your next step is here</Tag>
-            <Title>Something worth <Lime>discovering</Lime> is waiting.</Title>
-            <p className="mx-auto mt-5 max-w-sm text-white/70">
-              <B>Learn. Connect. Create. Monetize.</B> Knowledge made affordable and accessible.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Btn href={WAITLIST_HREF} /* ORIGINAL: href={GET_STARTED_URL} */>Get started</Btn>
-              <Btn outline href={WAITLIST_HREF} /* ORIGINAL: href="/events" */>Host an Event</Btn>
-            </div>
-          </Reveal>
-        </div>
-      </Section>
 
       <style>{`
         @keyframes bm-marquee { to { transform: translateX(-50%); } }
-        @keyframes bm-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        @keyframes bm-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
         .bm-marquee { animation: bm-marquee 45s linear infinite; }
         .bm-marquee:hover { animation-play-state: paused; }
         .bm-float { animation: bm-float 5s ease-in-out infinite; }
         @keyframes bm-dash { to { stroke-dashoffset: -140; } }
         .bm-dash { animation: bm-dash 8s linear infinite; }
-        @media (prefers-reduced-motion: reduce) { .bm-marquee, .bm-float, .bm-dash { animation: none; } }
+        .bm-ev-sweep { animation: bm-ev-sweep 6s ease-in-out infinite; }
+        .bm-ev-bar, .bm-ev-pulse, .bm-ev-spin, .bm-ev-twinkle, .bm-ev-flame { transform-box: fill-box; transform-origin: center; }
+        .bm-ev-bar { transform-origin: bottom; animation: bm-ev-bar 2.4s ease-in-out infinite; }
+        .bm-ev-pulse { animation: bm-ev-pulse 3s ease-out infinite; }
+        .bm-ev-spin { animation: bm-ev-spin 12s linear infinite; }
+        .bm-ev-twinkle { animation: bm-ev-twinkle 2.6s ease-in-out infinite; }
+        .bm-ev-flame { transform-origin: top; animation: bm-ev-flame 0.5s ease-in-out infinite; }
+        .bm-ev-float { animation: bm-ev-float 4s ease-in-out infinite; }
+        .bm-ev-bob { animation: bm-ev-float 2.8s ease-in-out infinite; }
+        .bm-ev-rise { animation: bm-ev-float 2.2s ease-in-out infinite; }
+        .bm-ev-flow { animation: bm-ev-flow 6s linear infinite; }
+        .bm-ev-cursor { animation: bm-ev-cursor 5s ease-in-out infinite; }
+        .bm-ev-clap { animation: bm-ev-clap 3s ease-in-out infinite; }
+        @keyframes bm-ev-sweep { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
+        @keyframes bm-ev-bar { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.55); } }
+        @keyframes bm-ev-pulse { from { transform: scale(0.45); opacity: 0.9; } to { transform: scale(1.35); opacity: 0; } }
+        @keyframes bm-ev-spin { to { transform: rotate(360deg); } }
+        @keyframes bm-ev-twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.25; transform: scale(0.6); } }
+        @keyframes bm-ev-flame { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.6); } }
+        @keyframes bm-ev-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+        @keyframes bm-ev-flow { to { stroke-dashoffset: -168; } }
+        @keyframes bm-ev-cursor { 0%, 100% { transform: translate(0, 0); } 35% { transform: translate(-52px, -24px); } 70% { transform: translate(26px, -34px); } }
+        @keyframes bm-ev-clap { 0%, 55%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-22deg); } }
+        .bm-av-body { animation: bm-av-bob 3.6s ease-in-out var(--bm-delay, 0s) infinite; }
+        .bm-av-head { transform-origin: 32px 42px; animation: bm-av-tilt 5.4s ease-in-out var(--bm-delay, 0s) infinite; }
+        .bm-av-eyes { transform-origin: 32px 28.5px; animation: bm-av-blink 4.2s var(--bm-delay, 0s) infinite; }
+        .bm-av-orb { animation: bm-av-orb 7s ease-in-out var(--bm-delay, 0s) infinite; }
+        @keyframes bm-av-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.6px); } }
+        @keyframes bm-av-tilt { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+        @keyframes bm-av-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+        @keyframes bm-av-orb { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(28px, 14px); } }
+        @media (prefers-reduced-motion: reduce) { .bm-marquee, .bm-float, .bm-dash, .bm-av-body, .bm-av-head, .bm-av-eyes, .bm-av-orb, [class*='bm-ev-'] { animation: none !important; } }
       `}</style>
     </main>
   );
