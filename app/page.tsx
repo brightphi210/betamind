@@ -819,9 +819,9 @@ const Page = () => {
           {/* Image: fills the rest of the screen */}
           <div className="relative mt-[2vh] min-h-[180px] flex-1">
             <div className="absolute inset-0 overflow-hidden">
-              <div aria-hidden className="absolute inset-x-[14%] bottom-0 top-[8%] rounded-t-full border border-b-0 border-white/10 from-[#C8F34D]/15 to-transparent lg:bg-gradient-to-b" />
+              <div aria-hidden className="absolute inset-x-[14%] bottom-0 top-[8%] rounded-t-full lg:border border-b-0 border-white/10 from-[#C8F34D]/15 to-transparent lg:bg-gradient-to-b" />
               {/* HERO_IMAGE_POSITION: if hero.png has empty space at the top, make -mt-[4%] bigger, e.g. -mt-[10%] */}
-              <div className="relative mx-auto -mt-[30%] w-full max-w-[760px] -translate-x-[6.5%] sm:w-full sm:translate-x-0 lg:-mt-[30%]">
+              <div className="relative mx-auto -mt-[55%] w-[125%] max-w-[760px] -translate-x-[6.5%] sm:w-full sm:translate-x-0 lg:-mt-[30%]">
                 <Image
                   src="/assets/hero1.png"
                   width={1200}
@@ -832,7 +832,7 @@ const Page = () => {
                   className="h-auto w-full"
                 />
               </div>
-              <div aria-hidden className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black to-transparent" />
+              <div aria-hidden className="absolute right-0 left-0 max-w-full  bottom-0 h-16 bg-gradient-to-t from-black to-transparent" />
             </div>
           </div>
         </div>
