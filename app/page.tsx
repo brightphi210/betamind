@@ -93,6 +93,8 @@ type EventArtKind = 'summit' | 'brand' | 'network' | 'design' | 'momentum' | 'gr
 type EventItem = {
   cat: string; title: string; host: string; day: string; month: string; when: string; place: string;
   online?: boolean; price: string; about: string; art: EventArtKind;
+  /** Optional real cover photo, e.g. '/assets/events/summit.webp'. Falls back to the animated art */
+  image?: string;
 };
 
 // DUMMY events
@@ -346,17 +348,68 @@ const useCarousel = (resetKey = '') => {
 /** Delay helper, so shapes inside one cover don't move in step */
 const wait = (seconds: number): CSSProperties => ({ animationDelay: `${seconds}s` });
 
+type FigureProps = {
+  x: number; y: number; s?: number;
+  skin: string; hair: string; shirt: string;
+  style?: 'short' | 'bun' | 'puffs' | 'flat';
+  glasses?: boolean; beard?: boolean; earrings?: boolean; wave?: boolean;
+  delay?: number;
+};
+
+/**
+ * A small animated person for the event covers, drawn like the mentor avatars:
+ * it bobs, blinks and can wave. (x, y) is the centre of the head
+ */
+const Figure = ({ x, y, s = 1, skin, hair, shirt, style = 'short', glasses, beard, earrings, wave, delay = 0 }: FigureProps) => (
+  <g transform={`translate(${x} ${y}) scale(${s})`}>
+    <g className="bm-ev-fig" style={wait(delay)}>
+      <path d="M-24 46c1-17 11-24 24-24s23 7 24 24z" fill={shirt} />
+      {wave && (
+        <g className="bm-ev-wave" style={{ transformOrigin: '20px 32px', ...wait(delay) }}>
+          <path d="M20 32L31 14" stroke={shirt} strokeWidth="7" strokeLinecap="round" />
+          <circle cx="32" cy="11.5" r="4" fill={skin} />
+        </g>
+      )}
+      <rect x="-4.5" y="12" width="9" height="12" rx="3" fill={skin} />
+      {style === 'bun' && <circle cx="0" cy="-17" r="7" fill={hair} />}
+      {style === 'puffs' && <><circle cx="-14" cy="-9" r="8" fill={hair} /><circle cx="14" cy="-9" r="8" fill={hair} /></>}
+      <circle cx="-15" cy="2" r="3" fill={skin} />
+      <circle cx="15" cy="2" r="3" fill={skin} />
+      <circle cx="0" cy="0" r="15" fill={skin} />
+      {beard && <path d="M-14 3c1 11 6 15 14 15s13-4 14-15c-3 5-6 4-14 4s-11 1-14-4z" fill={hair} />}
+      {style === 'flat'
+        ? <path d="M-15 -3V-8q0-9 9-9h12q9 0 9 9v5q-2-7-5-7h-20q-3 0-5 7z" fill={hair} />
+        : <path d="M-15.5 -2C-17 -13 -9 -18 0 -18S17 -13 15.5 -2C12 -8 8 -11 0 -11S-12 -8 -15.5 -2z" fill={hair} />}
+      <g className="bm-ev-blink" style={wait(delay)} fill="#140d0a">
+        <circle cx="-5.5" cy="-1" r="1.8" />
+        <circle cx="5.5" cy="-1" r="1.8" />
+      </g>
+      <path d="M-5 6q5 4.5 10 0" fill="none" stroke={beard ? '#fff' : '#2a140d'} strokeWidth="1.6" strokeLinecap="round" />
+      {glasses && (
+        <g fill="none" stroke="#0d0d0d" strokeWidth="1.3">
+          <circle cx="-5.5" cy="-1" r="4.8" />
+          <circle cx="5.5" cy="-1" r="4.8" />
+          <path d="M-0.7 -1h1.4" />
+        </g>
+      )}
+      {earrings && <g fill="#ffd35c"><circle cx="-15" cy="8" r="1.8" /><circle cx="15" cy="8" r="1.8" /></g>}
+    </g>
+  </g>
+);
+
 /** Animated cover illustrations (inline SVG, so there are no image files to download) */
 const eventArt: Record<EventArtKind, { bg: string; scene: ReactNode }> = {
-  // stage with sweeping spotlights
+  // speaker on stage, slides behind, crowd in front, sweeping spotlights
   summit: {
     bg: '#1a1233',
     scene: (
       <>
         <path className="bm-ev-sweep" style={{ transformOrigin: '70px 0px' }} d="M70 0L20 170H140Z" fill="#c9b5ff" opacity="0.22" />
         <path className="bm-ev-sweep" style={{ transformOrigin: '250px 0px', ...wait(-2.5) }} d="M250 0L180 170H300Z" fill="#C8F34D" opacity="0.18" />
-        <rect x="108" y="62" width="104" height="62" rx="8" fill="#2b1f52" stroke="#c9b5ff" strokeOpacity="0.5" />
-        {[0, 1, 2, 3, 4].map((i) => <rect key={i} className="bm-ev-bar" style={wait(i * -0.3)} x={128 + i * 14} y="76" width="7" height="34" rx="3.5" fill="#C8F34D" />)}
+        <rect x="116" y="46" width="132" height="70" rx="8" fill="#2b1f52" stroke="#c9b5ff" strokeOpacity="0.5" />
+        {[26, 38, 30, 40, 22].map((h, i) => <rect key={i} className="bm-ev-bar" style={wait(i * -0.3)} x={138 + i * 18} y={104 - h} width="9" height={h} rx="4.5" fill="#C8F34D" />)}
+        <rect x="38" y="116" width="48" height="36" rx="4" fill="#43317a" />
+        <Figure x={62} y={80} s={0.8} skin="#8d5534" hair="#17110e" shirt="#C8F34D" style="bun" earrings wave />
         <rect y="150" width="320" height="50" fill="#0e0a1d" />
         {[20, 62, 104, 146, 188, 230, 272, 308].map((x, i) => (
           <g key={x} className="bm-ev-bob" style={wait(i * -0.4)}>
@@ -367,21 +420,20 @@ const eventArt: Record<EventArtKind, { bg: string; scene: ReactNode }> = {
       </>
     ),
   },
-  // profile at the centre of a signal
+  // a personal brand: one person at the centre of a signal, with profile chips around
   brand: {
     bg: '#0f2a22',
     scene: (
       <>
         {[0, 1, 2].map((i) => <circle key={i} className="bm-ev-pulse" style={wait(i * -1)} cx="160" cy="100" r="82" fill="none" stroke="#C8F34D" strokeWidth="2" />)}
-        <circle cx="160" cy="100" r="38" fill="#C8F34D" />
-        <circle cx="160" cy="89" r="12" fill="#0f2a22" />
-        <path d="M138 121q3-18 22-18t22 18q-22 17-44 0z" fill="#0f2a22" />
+        <circle cx="160" cy="100" r="48" fill="#C8F34D" />
+        <Figure x={160} y={88} s={1.1} skin="#8d5534" hair="#17110e" shirt="#0f2a22" style="bun" earrings />
         <g className="bm-ev-float"><rect x="36" y="48" width="62" height="26" rx="13" fill="#f4f1e8" /><circle cx="50" cy="61" r="6" fill="#ff8a5b" /><rect x="62" y="58" width="26" height="6" rx="3" fill="#0f2a22" opacity="0.5" /></g>
         <g className="bm-ev-float" style={wait(-2)}><rect x="224" y="126" width="62" height="26" rx="13" fill="#f4f1e8" /><circle cx="238" cy="139" r="6" fill="#4a9fe8" /><rect x="250" y="136" width="26" height="6" rx="3" fill="#0f2a22" opacity="0.5" /></g>
       </>
     ),
   },
-  // people connecting
+  // four people connecting through a spark
   network: {
     bg: '#33170d',
     scene: (
@@ -391,40 +443,38 @@ const eventArt: Record<EventArtKind, { bg: string; scene: ReactNode }> = {
           <g className="bm-ev-flow" fill="none" stroke="#ffb08a" strokeWidth="2" strokeDasharray="5 7">
             <path d="M160 100L72 54M160 100L250 48M160 100L66 150M160 100L252 148M72 54L250 48M66 150L252 148" />
           </g>
-          {([[72, 54, '#ffd35c'], [250, 48, '#C8F34D'], [66, 150, '#c9b5ff'], [252, 148, '#8fb8ff']] as const).map(([x, y, c], i) => (
-            <g key={c} className="bm-ev-float" style={wait(i * -1.1)}>
-              <circle cx={x} cy={y} r="20" fill={c} />
-              <circle cx={x} cy={y - 5} r="6" fill="#33170d" />
-              <path d={`M${x - 11} ${y + 12}q2-10 11-10t11 10q-11 8-22 0z`} fill="#33170d" />
-            </g>
-          ))}
           <circle className="bm-ev-pulse" cx="160" cy="100" r="54" fill="none" stroke="#ffb08a" strokeWidth="2" />
           <circle cx="160" cy="100" r="28" fill="#f4f1e8" />
           <path d="M164 82l-16 22h11l-4 15 17-23h-11z" fill="#ff7a45" />
+          <g className="bm-ev-float"><Figure x={72} y={54} s={0.55} skin="#8d5534" hair="#17110e" shirt="#ffd35c" style="bun" earrings delay={0} /></g>
+          <g className="bm-ev-float" style={wait(-1.1)}><Figure x={250} y={48} s={0.55} skin="#6f4028" hair="#120d0b" shirt="#C8F34D" style="flat" beard delay={-0.8} /></g>
+          <g className="bm-ev-float" style={wait(-2.2)}><Figure x={66} y={150} s={0.55} skin="#9a603d" hair="#1a120f" shirt="#c9b5ff" style="puffs" earrings delay={-1.6} /></g>
+          <g className="bm-ev-float" style={wait(-3.3)}><Figure x={252} y={148} s={0.55} skin="#7a482d" hair="#15100d" shirt="#8fb8ff" glasses delay={-2.4} /></g>
         </g>
       </>
     ),
   },
-  // design canvas with a moving cursor
+  // design canvas with a moving cursor and a designer beside it
   design: {
     bg: '#10183a',
     scene: (
       <>
         {/* scaled down so the art stays clear of the date badge */}
         <g transform="translate(24 28) scale(0.85)">
-          <rect x="52" y="34" width="216" height="134" rx="12" fill="#1b2657" />
-          {[0, 1, 2].map((i) => <circle key={i} cx={68 + i * 12} cy="48" r="3.5" fill={['#ff7a6b', '#ffd35c', '#C8F34D'][i]} />)}
-          <rect className="bm-ev-spin" x="76" y="74" width="44" height="44" rx="10" fill="#8fb8ff" />
-          <circle className="bm-ev-float" cx="161" cy="96" r="24" fill="#C8F34D" />
-          <path className="bm-ev-spin" style={wait(-3)} d="M222 70l26 46h-52z" fill="#ff9ec4" />
-          <rect x="76" y="136" width="94" height="8" rx="4" fill="#f4f1e8" opacity="0.7" />
-          <rect x="76" y="150" width="60" height="8" rx="4" fill="#f4f1e8" opacity="0.3" />
-          <g className="bm-ev-cursor"><path d="M190 118l30 12-13 4-5 13z" fill="#fff" stroke="#10183a" strokeWidth="2" /></g>
+          <rect x="44" y="34" width="216" height="134" rx="12" fill="#1b2657" />
+          {[0, 1, 2].map((i) => <circle key={i} cx={60 + i * 12} cy="48" r="3.5" fill={['#ff7a6b', '#ffd35c', '#C8F34D'][i]} />)}
+          <rect className="bm-ev-spin" x="68" y="74" width="44" height="44" rx="10" fill="#8fb8ff" />
+          <circle className="bm-ev-float" cx="153" cy="96" r="24" fill="#C8F34D" />
+          <path className="bm-ev-spin" style={wait(-3)} d="M214 70l26 46h-52z" fill="#ff9ec4" />
+          <rect x="68" y="136" width="94" height="8" rx="4" fill="#f4f1e8" opacity="0.7" />
+          <rect x="68" y="150" width="60" height="8" rx="4" fill="#f4f1e8" opacity="0.3" />
+          <g className="bm-ev-cursor"><path d="M182 118l30 12-13 4-5 13z" fill="#fff" stroke="#10183a" strokeWidth="2" /></g>
+          <Figure x={286} y={128} s={0.6} skin="#6f4028" hair="#120d0b" shirt="#f4f1e8" glasses wave delay={-0.5} />
         </g>
       </>
     ),
   },
-  // rocket lifting off
+  // rocket lifting off while two people cheer
   momentum: {
     bg: '#2b0f2e',
     scene: (
@@ -438,10 +488,12 @@ const eventArt: Record<EventArtKind, { bg: string; scene: ReactNode }> = {
           <path d="M160 40c24 22 24 56 15 84h-30c-9-28-9-62 15-84z" fill="#f4f1e8" />
           <circle cx="160" cy="80" r="10" fill="#4a9fe8" stroke="#2b0f2e" strokeWidth="3" />
         </g>
+        <Figure x={98} y={152} s={0.55} skin="#9a603d" hair="#1a120f" shirt="#2b0f2e" style="puffs" earrings wave delay={-0.4} />
+        <Figure x={222} y={152} s={0.55} skin="#7a482d" hair="#15100d" shirt="#2b0f2e" style="flat" beard wave delay={-1.2} />
       </>
     ),
   },
-  // growing chart
+  // growing chart with the owner next to it
   growth: {
     bg: '#1c260b',
     scene: (
@@ -449,38 +501,40 @@ const eventArt: Record<EventArtKind, { bg: string; scene: ReactNode }> = {
         {/* scaled down so the art stays clear of the date badge */}
         <g transform="translate(16 36) scale(0.84)">
           {[60, 100, 140].map((y) => <path key={y} d={`M36 ${y}H284`} stroke="#fff" strokeOpacity="0.07" />)}
-          {[34, 52, 46, 78, 104].map((h, i) => <rect key={h} className="bm-ev-bar" style={wait(i * -0.45)} x={56 + i * 44} y={170 - h} width="28" height={h} rx="7" fill={i === 4 ? '#C8F34D' : '#5b7a22'} />)}
-          <path className="bm-ev-flow" d="M52 128L114 98L158 108L254 42" fill="none" stroke="#f4f1e8" strokeWidth="3" strokeDasharray="8 6" strokeLinecap="round" />
-          <g className="bm-ev-float"><circle cx="254" cy="42" r="14" fill="#ffd35c" /><path d="M248 46l12-9m-9-1h9v9" fill="none" stroke="#1c260b" strokeWidth="2.5" strokeLinecap="round" /></g>
+          {[34, 52, 46, 78, 104].map((h, i) => <rect key={h} className="bm-ev-bar" style={wait(i * -0.45)} x={48 + i * 40} y={170 - h} width="26" height={h} rx="7" fill={i === 4 ? '#C8F34D' : '#5b7a22'} />)}
+          <path className="bm-ev-flow" d="M44 128L106 98L150 108L226 42" fill="none" stroke="#f4f1e8" strokeWidth="3" strokeDasharray="8 6" strokeLinecap="round" />
+          <g className="bm-ev-float"><circle cx="226" cy="42" r="14" fill="#ffd35c" /><path d="M220 46l12-9m-9-1h9v9" fill="none" stroke="#1c260b" strokeWidth="2.5" strokeLinecap="round" /></g>
+          <Figure x={300} y={116} s={0.7} skin="#9a603d" hair="#1a120f" shirt="#C8F34D" style="puffs" earrings wave delay={-0.7} />
         </g>
       </>
     ),
   },
-  // product board with moving cards
+  // product board with moving cards and a product manager
   product: {
     bg: '#0b252b',
     scene: (
       <>
         {/* scaled down so the art stays clear of the date badge */}
-        <g transform="translate(24 28) scale(0.85)">
+        <g transform="translate(18 28) scale(0.85)">
           {[0, 1, 2].map((col) => (
             <g key={col}>
-              <rect x={38 + col * 84} y="44" width="76" height="132" rx="10" fill="#123942" />
-              <rect x={48 + col * 84} y="54" width="34" height="6" rx="3" fill={['#ff8a5b', '#ffd35c', '#C8F34D'][col]} />
+              <rect x={30 + col * 78} y="44" width="72" height="132" rx="10" fill="#123942" />
+              <rect x={40 + col * 78} y="54" width="34" height="6" rx="3" fill={['#ff8a5b', '#ffd35c', '#C8F34D'][col]} />
               {[0, 1].map((row) => (
                 <g key={row} className="bm-ev-float" style={wait(col * -1.3 + row * -0.6)}>
-                  <rect x={46 + col * 84} y={72 + row * 48} width="60" height="38" rx="7" fill="#f4f1e8" />
-                  <rect x={53 + col * 84} y={81 + row * 48} width="40" height="5" rx="2.5" fill="#0b252b" opacity="0.65" />
-                  <rect x={53 + col * 84} y={92 + row * 48} width="26" height="5" rx="2.5" fill="#0b252b" opacity="0.3" />
+                  <rect x={38 + col * 78} y={72 + row * 48} width="56" height="38" rx="7" fill="#f4f1e8" />
+                  <rect x={45 + col * 78} y={81 + row * 48} width="38" height="5" rx="2.5" fill="#0b252b" opacity="0.65" />
+                  <rect x={45 + col * 78} y={92 + row * 48} width="24" height="5" rx="2.5" fill="#0b252b" opacity="0.3" />
                 </g>
               ))}
             </g>
           ))}
+          <Figure x={306} y={110} s={0.7} skin="#6f4028" hair="#120d0b" shirt="#ffd35c" glasses wave delay={-0.9} />
         </g>
       </>
     ),
   },
-  // clapperboard and film strip
+  // clapperboard, film strip and two filmmakers
   film: {
     bg: '#2a1111',
     scene: (
@@ -494,6 +548,8 @@ const eventArt: Record<EventArtKind, { bg: string; scene: ReactNode }> = {
           <rect x="102" y="70" width="116" height="20" rx="5" fill="#111" />
           {[0, 1, 2, 3].map((i) => <path key={i} d={`M${112 + i * 28} 70h13l-10 20h-13z`} fill="#f4f1e8" />)}
         </g>
+        <Figure x={54} y={110} s={0.78} skin="#7a482d" hair="#15100d" shirt="#27304a" style="flat" beard wave delay={-0.3} />
+        <Figure x={268} y={118} s={0.7} skin="#9a603d" hair="#1a120f" shirt="#ff8a5b" style="puffs" earrings delay={-1.4} />
         <rect y="180" width="320" height="20" fill="#120707" />
         <path className="bm-ev-flow" d="M0 190H320" stroke="#f4f1e8" strokeOpacity="0.6" strokeWidth="9" strokeDasharray="12 9" />
       </>
@@ -502,11 +558,34 @@ const eventArt: Record<EventArtKind, { bg: string; scene: ReactNode }> = {
 };
 
 const EventArt = ({ kind }: { kind: EventArtKind }) => (
-  <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden className="h-full w-full">
+  <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden className="absolute inset-0 h-full w-full">
     <rect width="320" height="200" fill={eventArt[kind].bg} />
     {eventArt[kind].scene}
   </svg>
 );
+
+/** Real image when provided (and it loads), otherwise the animated illustration */
+const EventCover = ({ e }: { e: EventItem }) => {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="absolute inset-0 transition-transform duration-700 group-hover:scale-105">
+      {e.image && !failed ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={e.image}
+          alt=""
+          loading="lazy"
+          onError={() => setFailed(true)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <EventArt kind={e.art} />
+      )}
+      {/* keeps the badges readable */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-transparent" />
+    </div>
+  );
+};
 
 /** Same design language as the mentor card: dark surface, white pill button, icon rows */
 const EventCard = ({ e }: { e: EventItem }) => {
@@ -515,9 +594,7 @@ const EventCard = ({ e }: { e: EventItem }) => {
     <article className="group flex w-[82%] max-w-[340px] shrink-0 snap-start flex-col rounded-3xl border border-white/[0.08] bg-[#111111] p-3 transition-colors duration-500 hover:border-[#C8F34D]/40 sm:w-[calc((100%-1.25rem)/2)] sm:max-w-none lg:w-[calc((100%-3.75rem)/4)]">
       {/* animated cover */}
       <div className="relative aspect-[8/5] overflow-hidden rounded-2xl border border-white/10">
-        <div className="h-full w-full transition-transform duration-700 group-hover:scale-105">
-          <EventArt kind={e.art} />
-        </div>
+        <EventCover e={e} />
         <span className="absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur">{e.cat}</span>
         <span aria-hidden className="absolute right-2.5 top-2.5 flex w-11 flex-col items-center rounded-xl bg-white py-1.5 text-black shadow-lg">
           <span className="text-base font-bold leading-none">{e.day}</span>
@@ -821,7 +898,7 @@ const Page = () => {
             <div className="absolute inset-0 overflow-hidden">
               <div aria-hidden className="absolute inset-x-[14%] bottom-0 top-[8%] rounded-t-full lg:border border-b-0 border-white/10 from-[#C8F34D]/15 to-transparent lg:bg-gradient-to-b" />
               {/* HERO_IMAGE_POSITION: if hero.png has empty space at the top, make -mt-[4%] bigger, e.g. -mt-[10%] */}
-              <div className="relative mx-auto -mt-[55%] w-[125%] max-w-[760px] -translate-x-[6.5%] sm:w-full sm:translate-x-0 lg:-mt-[30%]">
+              <div className="relative mx-auto -mt-[35%] w-full max-w-[760px] -translate-x-[6.5%] sm:w-full sm:translate-x-0 lg:-mt-[30%]">
                 <Image
                   src="/assets/hero1.png"
                   width={1200}
@@ -832,7 +909,7 @@ const Page = () => {
                   className="h-auto w-full"
                 />
               </div>
-              <div aria-hidden className="absolute right-0 left-0 max-w-full  bottom-0 h-16 bg-gradient-to-t from-black to-transparent" />
+              {/* <div aria-hidden className="absolute right-0 left-0 max-w-full  bottom-0 h-16 bg-gradient-to-t from-black to-transparent" /> */}
             </div>
           </div>
         </div>
@@ -1085,7 +1162,7 @@ const Page = () => {
               <div aria-hidden className="absolute -bottom-40 left-1/2 h-80 w-[640px] -translate-x-1/2 rounded-full bg-[#C8F34D]/25 blur-3xl" />
               {/* floating event cover */}
               <div aria-hidden className="bm-float absolute left-8 top-10 hidden h-24 w-36 -rotate-6 overflow-hidden rounded-2xl border border-white/10 shadow-2xl lg:block">
-                <EventArt kind="brand" />
+                <div className="relative h-full w-full"><EventArt kind="brand" /></div>
               </div>
               {/* floating mentor avatar */}
               <div aria-hidden className="bm-float absolute bottom-10 right-8 hidden h-28 w-28 rotate-6 overflow-hidden rounded-2xl border border-white/10 shadow-2xl lg:block" style={{ animationDelay: '1.5s' }}>
@@ -1117,7 +1194,7 @@ const Page = () => {
         @keyframes bm-dash { to { stroke-dashoffset: -140; } }
         .bm-dash { animation: bm-dash 8s linear infinite; }
         .bm-ev-sweep { animation: bm-ev-sweep 6s ease-in-out infinite; }
-        .bm-ev-bar, .bm-ev-pulse, .bm-ev-spin, .bm-ev-twinkle, .bm-ev-flame { transform-box: fill-box; transform-origin: center; }
+        .bm-ev-bar, .bm-ev-pulse, .bm-ev-spin, .bm-ev-twinkle, .bm-ev-flame, .bm-ev-blink { transform-box: fill-box; transform-origin: center; }
         .bm-ev-bar { transform-origin: bottom; animation: bm-ev-bar 2.4s ease-in-out infinite; }
         .bm-ev-pulse { animation: bm-ev-pulse 3s ease-out infinite; }
         .bm-ev-spin { animation: bm-ev-spin 12s linear infinite; }
@@ -1129,6 +1206,9 @@ const Page = () => {
         .bm-ev-flow { animation: bm-ev-flow 6s linear infinite; }
         .bm-ev-cursor { animation: bm-ev-cursor 5s ease-in-out infinite; }
         .bm-ev-clap { animation: bm-ev-clap 3s ease-in-out infinite; }
+        .bm-ev-fig { animation: bm-ev-fig 3.4s ease-in-out infinite; }
+        .bm-ev-blink { animation: bm-av-blink 4.2s infinite; }
+        .bm-ev-wave { animation: bm-ev-wave 1.2s ease-in-out infinite; }
         @keyframes bm-ev-sweep { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
         @keyframes bm-ev-bar { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.55); } }
         @keyframes bm-ev-pulse { from { transform: scale(0.45); opacity: 0.9; } to { transform: scale(1.35); opacity: 0; } }
@@ -1139,6 +1219,8 @@ const Page = () => {
         @keyframes bm-ev-flow { to { stroke-dashoffset: -168; } }
         @keyframes bm-ev-cursor { 0%, 100% { transform: translate(0, 0); } 35% { transform: translate(-52px, -24px); } 70% { transform: translate(26px, -34px); } }
         @keyframes bm-ev-clap { 0%, 55%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-22deg); } }
+        @keyframes bm-ev-fig { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
+        @keyframes bm-ev-wave { 0%, 100% { transform: rotate(8deg); } 50% { transform: rotate(-22deg); } }
         .bm-av-body { animation: bm-av-bob 3.6s ease-in-out var(--bm-delay, 0s) infinite; }
         .bm-av-head { transform-origin: 32px 42px; animation: bm-av-tilt 5.4s ease-in-out var(--bm-delay, 0s) infinite; }
         .bm-av-eyes { transform-origin: 32px 28.5px; animation: bm-av-blink 4.2s var(--bm-delay, 0s) infinite; }
